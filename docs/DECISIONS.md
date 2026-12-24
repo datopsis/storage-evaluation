@@ -15,3 +15,4 @@ kept only in the local, never-committed `.private/` folder.
 | Item | Question | Recommendation |
 | --- | --- | --- |
 | P1 | Apply the "Protect main" ruleset used by the other datopsis repositories (PR required, required checks green and up to date, no force-push or deletion). | Apply it; owner-only. |
+| O1, O3-O7 | Plan decisions: approve plan, license policy, scoring weights, performance hardware, build horizon, suite porting. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
