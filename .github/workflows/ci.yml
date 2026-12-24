@@ -1,0 +1,31 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject CRLF line endings
+        run: |
+          if git ls-files --eol | grep -E "^i/(crlf|mixed)"; then echo "CRLF found, commit LF only (see .gitattributes)" >&2; exit 1; fi
+      # The runner's system Python and its PyYAML; no packages are installed.
+      - name: Unit-test the lint script
+        run: /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Lint Markdown, YAML and line endings
+        run: /usr/bin/python3 scripts/check_docs.py
