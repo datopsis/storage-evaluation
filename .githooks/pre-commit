@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Local checks before each commit. Install once per clone: bash scripts/install-hooks.sh
+# A guard against forgetting, not a substitute for CI.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+if git ls-files --eol | grep -E "^i/(crlf|mixed)"; then
+  echo "CRLF line endings found, commit LF only (see .gitattributes)" >&2
+  exit 1
+fi
+
+# Pick the first interpreter that really runs (Windows ships a python3 stub).
+python=
+for candidate in python3 python; do
+  if "$candidate" -c "import sys" >/dev/null 2>&1; then python=$candidate; break; fi
+done
+if [ -z "$python" ]; then echo "pre-commit: no working Python found" >&2; exit 1; fi
+"$python" -m unittest discover -s tests -q
+"$python" scripts/check_docs.py
