@@ -9,3 +9,4 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 4. [Durability and backup/DR calculations](DURABILITY-DR.md): proxy/serial-repair Markov comparison, larger-loss planning rule and recovery bounds.
 5. [Host filesystems and future EC2 matrix](HOST-FILESYSTEM-EC2.md): engine layouts, fault boundaries and dated planning costs.
 6. [Quantum-era storage security](QUANTUM-STORAGE-SECURITY.md): platform-aligned profiles, key custody, standards and capability gaps.
+7. [Distributed designs and calculator](DISTRIBUTED-DESIGNS.md): protocol/placement comparison plus dual-model standard-library planning tool.
