@@ -127,7 +127,7 @@ stars or commit counts. AIStor feed evidence: [release viewer](https://dl.minio.
 
 Public advisory handling examples (not new findings):
 
-- SeaweedFS: [GHSA-2rjc-x65p-524x](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-2rjc-x65p-524x), medium, published 2026-12-16; upstream patched-version field: `1.1.4`. Report-receipt timeline not found.
+- SeaweedFS repository, affected package `seaweed-block` (CSI node plugin, not SeaweedFS core): [GHSA-2rjc-x65p-524x](https://github.com/seaweedfs/seaweedfs/security/advisories/GHSA-2rjc-x65p-524x), medium, published 2026-12-16; upstream patched-version field: `1.1.4`. Report-receipt timeline not found.
 - RustFS: [GHSA-5w3q-7xwp-p66h](https://github.com/rustfs/rustfs/security/advisories/GHSA-5w3q-7xwp-p66h), high, published 2026-12-21; upstream patched-version field: `1.1.0-preview.1`. Report-receipt timeline not found.
 - Versity Gateway: [GHSA-95v6-hw2v-cpjg](https://github.com/versity/versitygw/security/advisories/GHSA-95v6-hw2v-cpjg), medium, published 2026-12-08; upstream patched-version field: `1.12.0`. Report-receipt timeline not found.
 - VaultS3: [GHSA-86mj-x8hp-88hv](https://github.com/Kodiqa-Solutions/VaultS3/security/advisories/GHSA-86mj-x8hp-88hv), medium, published 2026-12-21; upstream patched-version field: `5.0.23`. Report-receipt timeline not found.
