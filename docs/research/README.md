@@ -9,3 +9,4 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 4. [Durability and backup/DR calculations](DURABILITY-DR.md): explicit failure assumptions, three-size examples and recovery bounds.
 5. [Host filesystems and future EC2 matrix](HOST-FILESYSTEM-EC2.md): engine layouts, fault boundaries and dated planning costs.
 6. [Quantum-era storage security](QUANTUM-STORAGE-SECURITY.md): platform-aligned profiles, key custody, standards and capability gaps.
+7. [Distributed designs and calculator](DISTRIBUTED-DESIGNS.md): protocol/placement comparison plus standard-library sensitivity tool.
