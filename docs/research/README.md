@@ -4,3 +4,4 @@ Desk research dated 2026-12-25. Sources are publication/documentation evidence;
 no runtime, cloud access, candidate acquisition or performance qualification.
 
 1. [Categories and platform gaps](CATEGORIES.md): component boundaries and project register.
+2. [Layouts, versioning and migration papers](PAPERS-LAYOUTS-VERSIONING.md): annotated sources and trade-offs.
