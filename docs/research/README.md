@@ -10,3 +10,4 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 5. [Host filesystems and future EC2 matrix](HOST-FILESYSTEM-EC2.md): engine layouts, fault boundaries and dated planning costs.
 6. [Quantum-era storage security](QUANTUM-STORAGE-SECURITY.md): platform-aligned profiles, key custody, standards and capability gaps.
 7. [Distributed designs and calculator](DISTRIBUTED-DESIGNS.md): protocol/placement comparison plus dual-model standard-library planning tool.
+8. [Ranked open questions and handoff](OPEN-QUESTIONS.md): follow-up topics, gaps, planning numbers and unverified boundaries.
