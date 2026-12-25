@@ -1,4 +1,4 @@
-"""Illustrative trigger-window proxy, not a service durability prediction.
+"""Compare trigger-window and serial-repair Markov loss approximations.
 
 Model, derivation and hand cases: docs/research/DURABILITY-DR.md (2026-12-25).
 Only independent, disjoint, fully protected MDS groups are represented.
@@ -13,7 +13,9 @@ import math
 
 
 NOTICE = (
-    "Illustrative trigger-window/Poisson proxy, not measured durability or a bound. "
+    "Illustrative proxy/serial-repair Markov approximations, not measured durability or a bound. "
+    "Markov assumes total repair rate mu, not i*mu, and rare failures versus repair. "
+    "Planning uses the larger annual loss estimate. "
     "Assumes disjoint fully protected groups and independent fragment failures. "
     "Node count checks feasibility only; factor is sensitivity, not correlation. "
     "Excludes metadata, latent faults, real placement, software errors and backup."
@@ -32,6 +34,18 @@ def _real(name: str, value: float, minimum: float, maximum: float) -> None:
         raise ValueError(f"{name} must be finite in [{minimum}, {maximum}]")
 
 
+def _annual_probability(log_intensity: float | None) -> tuple[float, float | None]:
+    """Map an annual intensity to probability/nines without losing rare tails."""
+    if log_intensity is None:
+        return 0.0, None
+    if log_intensity >= math.log(746):
+        return 1.0, 0.0
+    intensity = math.exp(log_intensity)
+    probability = -math.expm1(-intensity)
+    nines = -math.log10(probability) if probability else -log_intensity / math.log(10)
+    return probability, nines
+
+
 def calculate(
     k: int,
     m: int,
@@ -41,7 +55,7 @@ def calculate(
     nodes: int | None = None,
     correlated_factor: float = 1.0,
 ) -> dict:
-    """Return annual payload-loss proxy and model nines; AFR is an event rate.
+    """Return both annual payload-loss estimates and their pessimistic planning value.
 
     Replication r is represented as k=1, m=r-1. A 365-day year is used.
     Disks must form complete disjoint sets, one fragment per node per set.
@@ -70,7 +84,7 @@ def calculate(
         raise ValueError("positive afr >= 1e-12 and repair_hours >= 1e-6 required")
     groups = disks // width
     zero_hazard = afr == 0 or (m > 0 and repair_hours == 0)
-    log_intensity = None
+    log_intensity = markov_log_intensity = None
     if not zero_hazard:
         log_tail = 0.0
         if m:
@@ -84,26 +98,38 @@ def calculate(
             ]
             peak = max(terms)
             log_tail = peak + math.log(math.fsum(math.exp(t - peak) for t in terms))
-        log_intensity = (
-            math.log(groups) + math.log(width) + math.log(afr)
-            + log_tail + math.log(correlated_factor)
-        )
-    if log_intensity is None:
-        probability, nines = 0.0, None
-    elif log_intensity >= math.log(746):
-        probability, nines = 1.0, 0.0
-    else:
-        intensity = math.exp(log_intensity)
-        probability = -math.expm1(-intensity)
-        # Preserve finite model nines even if probability underflows to zero.
-        nines = -math.log10(probability) if probability else -log_intensity / math.log(10)
+        base = math.log(groups) + math.log(width) + math.log(afr) + math.log(correlated_factor)
+        log_intensity = base + log_tail
+        # Serial repair: A=n*(n-1)*...*(n-m), rate=A*lambda^(m+1)*tau^m.
+        # Aggarwal et al., arXiv:1311.4096v2, section IV, equation (6).
+        # Parallel repair at i*mu has a different leading coefficient.
+        markov_log_intensity = base
+        if m:
+            markov_log_intensity += (
+                math.fsum(math.log(width - i) for i in range(1, m + 1))
+                + m * math.log(afr) + m * math.log(repair_hours / 8760)
+            )
+    probability, nines = _annual_probability(log_intensity)
+    markov_probability, markov_nines = _annual_probability(markov_log_intensity)
+    # Compare log intensities, so underflow or saturation cannot hide the larger model.
+    use_markov = zero_hazard or markov_log_intensity >= log_intensity
+    planning_probability = markov_probability if use_markov else probability
+    planning_nines = markov_nines if use_markov else nines
     return {
-        "model": "trigger-window-poisson-proxy-v1",
+        "model": "trigger-window-and-serial-repair-markov-v2",
         "k": k, "m": m, "disks": disks, "nodes": nodes, "groups": groups,
         "afr_event_rate_per_year": afr, "repair_hours": repair_hours,
         "correlated_sensitivity_factor": correlated_factor,
         "annual_loss_probability_proxy": probability,
-        "model_nines": nines,
+        "model_nines": nines,  # Legacy field: proxy nines only; use planning_model_nines.
+        "annual_loss_probability_markov_approx": markov_probability,
+        "markov_model_nines": markov_nines,
+        "markov_probability_underflow": not zero_hazard and markov_probability == 0,
+        "log_annual_markov_intensity": markov_log_intensity,
+        "annual_loss_probability_planning": planning_probability,
+        "planning_model_nines": planning_nines,
+        "planning_model": "serial-repair-markov-approximation" if use_markov else "trigger-window-proxy",
+        "planning_probability_underflow": not zero_hazard and planning_probability == 0,
         "zero_modeled_hazard": zero_hazard,
         "probability_underflow": not zero_hazard and probability == 0,
         "log_annual_trigger_intensity": log_intensity,

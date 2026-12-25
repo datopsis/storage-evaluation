@@ -3,7 +3,7 @@
 Desk review **2026-12-25**. No runtime or cloud work. Engine comparisons are
 upstream statements at the [screening pins](../SCREENING.md), not independently
 verified consistency, recovery or performance. The Python program below calculates
-only the hypothetical model in [Durability/DR](DURABILITY-DR.md).
+the two hypothetical loss estimates in [Durability/DR](DURABILITY-DR.md).
 
 ## Consensus and consistency choices
 
@@ -69,8 +69,12 @@ substitute for the requirement-specific tests.
 ## Calculator contract
 
 [tools/durability.py](../../tools/durability.py) uses **Python standard library
-only** and no service/backend. Implements the exact trigger-window/Poisson proxy
-specified and derived in [Durability/DR](DURABILITY-DR.md), not a Markov solver.
+only** and no service/backend. Implements the trigger-window/Poisson proxy and the closed-form serial-repair
+Markov approximation in [Durability/DR](DURABILITY-DR.md), not a finite-time
+Markov solver. The Markov rate is `n*(n-1)*...*(n-m)*lambda^(m+1)*tau^m` per
+group (Aggarwal et al., section IV, equation (6), cited there). Total repair rate
+is `mu`, not `i*mu`. At rare loss the proxy is optimistic by about m!: 2x for
+r=3/RS4+2 and 24x for RS10+4. **Planning uses the larger annual loss estimate.**
 AFR is an annualized **event rate**; .02 means 2%/year, not “2” or a measured
 annual survival probability. A 365-day/8760-hour model year is explicit.
 
@@ -81,9 +85,12 @@ python3 tools/durability.py --ec 10 4 --afr .02 --repair-hours 24 --disks 700 --
 python3 -m unittest discover -s tests
 ```
 
-The first two cases return annual payload-loss proxies `9.006824505e-8` and
-`4.502917950e-7` (rounded). Nines are `-log10(P_loss_proxy)`, **not availability
-nines**. Inputs require complete disjoint groups (`disks` divisible by k+m),
+The first two cases retain annual payload-loss proxies `9.006824505e-8` and
+`4.502917950e-7`, alongside Markov/planning results `1.801463527e-7` and
+`9.007314390e-7` (rounded). JSON fields `annual_loss_probability_markov_approx`
+and `annual_loss_probability_planning` expose the second estimate and selected
+larger value. `model_nines` retains the legacy proxy meaning; use
+`planning_model_nines = -log10(P_planning)`, **not availability nines**. Inputs require complete disjoint groups (`disks` divisible by k+m),
 at least k+m nodes, and nodes<=disks. Multiple disks/node are feasible across
 sets, but the program does not model their shared-node failure rate. It does
 not discover placement or prove any fragment lands on an independent host.
@@ -95,14 +102,19 @@ well-defined. These are tool limits, not physical laws. Factor multiplies trigge
 **intensity**, not probability; it is expressly not a model of correlated loss.
 
 JSON always contains the model disclaimer and zero-hazard/underflow indicators.
-`model_nines=null` means zero modeled hazard (e.g. instant repair under redundant
-storage), not infinite real durability. If a positive probability underflows,
-finite nines are recovered from log intensity and underflow is flagged; do not
-read numeric zero as proof of no risk. Saturation to probability 1 is explicit.
+`model_nines=null` and `planning_model_nines=null` mean zero modeled hazard
+(e.g. instant repair under redundant storage), not infinite real durability.
+Positive-probability underflow preserves finite nines from log intensity; proxy,
+Markov and planning underflow flags are separate. Planning compares log
+intensities so underflow/saturation cannot hide the larger model. Saturation to
+probability 1 is explicit. Both approximations assume independent failures;
+the Markov expression requires failure rates small relative to repair rates,
+and its exponential annual conversion is not an exact finite-time solution.
 
 [Unit tests](../../tests/test_durability.py) cover all nine capacity cases and
-repair-time cases in topic 4, closed-form q=1/2 replication/EC cases, factor and
-multiple-set survival arithmetic, invalid/nonfinite inputs, zero redundancy,
-zero hazard, underflow/saturation, node feasibility and CLI errors/output.
+repair-time cases in topic 4 for both estimates, hand-checked Markov coefficients
+6/120/240240 and the m! intensity ratios, closed-form q=1/2 proxy cases,
+factor/multiple-group arithmetic, invalid/nonfinite inputs, zero redundancy,
+zero hazard, dual-model underflow/saturation, node feasibility and CLI errors/output.
 Local checks exercise arithmetic/documentation only. No runtime/conformance,
 engine-specific durability, physical power loss or architecture claim follows.
