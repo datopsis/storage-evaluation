@@ -5,3 +5,4 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 
 1. [Categories and platform gaps](CATEGORIES.md): component boundaries and project register.
 2. [Layouts, versioning and migration papers](PAPERS-LAYOUTS-VERSIONING.md): annotated sources and trade-offs.
+3. [AWS S3 public internals and contracts](AWS-S3-INTERNALS.md): vendor statements, evidence limits and requirement mapping.
