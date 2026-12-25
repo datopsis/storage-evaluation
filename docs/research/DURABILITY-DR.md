@@ -42,16 +42,27 @@ These are analysis categories derived from the cited failure studies and
 
 ## Mathematical scope
 
-A continuous-time Markov model can use states i failed fragments, transitions
-`i -> i+1` at `(n-i)*lambda`, repairs `i -> i-1` at `i*mu`, and absorbing loss
-at `i=m+1`. Solve mean time to absorption or finite-time survival under explicit
-initial conditions. Shared repair bandwidth, age, rebuild-induced errors,
-non-exponential repair, common-cause events and software errors break those
-assumptions (see Schroeder/Ford above). `1-exp(-1/MTTDL)` additionally assumes a
-constant fleet loss hazard; MTTDL alone does not establish the annual distribution.
+**Planning uses the MORE PESSIMISTIC (larger annual loss probability) of the
+trigger-window proxy and the serial-repair Markov approximation below.** Neither
+is a measured durability estimate or a bound on real system loss.
 
-For the small calculator in topic 7 we instead define a **trigger-window proxy**,
-which is reproducible by hand and makes fewer implementation promises:
+A continuous-time Markov chain uses states i failed fragments, failure transitions
+`i -> i+1` at `(n-i)*lambda` and absorbing loss at `i=m+1`. The standard
+**serial-repair** approximation assumes exponential repair at total rate `mu`
+(`i -> i-1`), regardless of how many fragments are failed. Independent parallel
+repair at total rate `i*mu` is a different model and must not be substituted
+silently. See Sarah Edge Mann, Michael Anderson and Marek Rychlik,
+*On the Reliability of RAID Systems: An Argument for More Check Drives*, 2012,
+[open preprint, section 3](https://arxiv.org/abs/1202.4423), and Vaneet Aggarwal,
+Chao Tian, Vinay A. Vaishampayan and Yih-Farn R. Chen, *Distributed Data Storage
+Systems with Opportunistic Repair*, arXiv v2, 2014-11-06,
+[section IV-A and equation (6)](https://arxiv.org/html/1311.4096v2#S4),
+reviewed 2026-12-25. Equation (6) gives the serial-repair expression below with
+`m=n-k`. It assumes failure rates small relative to repair rates, not an exact
+finite-time Markov solution.
+
+For the small calculator in topic 7 define the existing **trigger-window proxy**
+next to that approximation:
 
 ```text
 lambda = AFR event rate per year (input .02 means 2%, not an annual probability)
@@ -73,6 +84,36 @@ an exact Markov solution nor a guaranteed conservative bound**. Applies to one
 MDS-protected placement group at a time. It is not a model for per-byte faults,
 LRC patterns, actual partially acknowledged writes or changing placement.
 
+The second output is the standard closed-form **serial-repair Markov
+approximation**, using the same year and one-group geometry:
+
+```text
+mu = 1/tau
+A = n*(n-1)*...*(n-m) = n!/(k-1)!
+MTTDL_group_approx = mu^m / (A * lambda^(m+1))  # years
+loss_rate_group_approx = A * lambda^(m+1) * tau^m
+I_Markov = sensitivity_factor * groups * loss_rate_group_approx
+P_loss_Markov_approx = 1 - exp(-I_Markov)       # annual exponential mapping
+P_planning = max(P_loss_proxy, P_loss_Markov_approx)
+planning_nines = -log10(P_planning)
+```
+
+Shared repair bandwidth, non-exponential repair, rebuild errors and common-cause
+loss still require separate models (Schroeder/Ford above). The exponential annual
+mapping adds a constant loss-hazard assumption; MTTDL alone does not establish
+that distribution. Zero hazard / instant repair are limiting cases, not infinite
+real durability. With m=0, either model has group loss rate `n*lambda`.
+
+**Factor-m! difference (our comparison of the two formulas):** at small
+`lambda*tau`, the proxy intensity has leading term
+`n*comb(n-1,m)*lambda^(m+1)*tau^m`, while the serial-repair approximation has
+`A*lambda^(m+1)*tau^m`. Thus the latter intensity is approximately **m! times
+larger**: **2x for three replicas and RS(4,2), 24x for RS(10,4)**. Probability
+ratios approach these factors only for rare loss; neither equality is exact at
+finite rates or saturation. The proxy is optimistic against this comparator;
+it must not be used alone for planning. This comparison does not assert the
+proxy is an exact parallel-repair Markov solution.
+
 Groups below are **disjoint disk sets** with one fragment per independent node.
 All payload in a set shares those device-failure events. We must not multiply
 by every object as if disks failed independently for each object. Conversely,
@@ -80,7 +121,7 @@ random overlapping placements cannot be replaced by disjoint groups without
 measuring copysets. Number of nodes is a placement feasibility input, not a
 node-failure-rate model. Multiple disks/node introduce correlation not represented.
 
-Sensitivity factor C is just a multiplier on I, **not a physical correlated-failure
+Sensitivity factor C multiplies both model intensities, **not a physical correlated-failure
 model**. Real common-cause loss needs its own event tree. If a site-wide hazard
 is .001/year and destroys all local replicas, that term alone gives loss
 probability `1-exp(-.001) = .00099950017` (about 3.0002 model nines), whatever
@@ -89,38 +130,51 @@ independent-disk parity says. The .001 is hypothetical, not an observed site rat
 ## Three capacity examples
 
 Assumptions: decimal TB/PB (1 PB = 1000 TB); 20 TB disks; lambda=.02/year;
-24 h fixed repair window; C=1; no latent faults, metadata loss, domain correlation,
-repair contention, software error, capacity reserve or backup. Group count is
+24 h repair parameter (fixed proxy window; mean serial exponential repair time);
+C=1; no latent faults, metadata loss, domain correlation, cross-group repair
+contention, software error, capacity reserve or backup. Group count is
 `max(1, ceil(logical_TB/(20*k)))`; raw provisioned TB is `groups*n*20`.
 Each row models **probability of any payload loss across those disjoint groups**.
 There is no claim of realistic minimum hardware or complete system durability.
 
-| Logical data | Scheme | Groups / disks (distinct nodes) | Raw provisioned TB | Annual loss proxy | Model nines |
-| --- | --- | --- | --- | --- | --- |
-| 10 TB | 3 replicas | 1 / 3 | 60 | 1.801364982e-10 | 9.7444 |
-| 1 PB | 3 replicas | 50 / 150 | 3000 | 9.006824870e-9 | 8.0454 |
-| 10 PB | 3 replicas | 500 / 1500 | 30000 | 9.006824505e-8 | 7.0454 |
-| 10 TB | RS(4,2) | 1 / 6 | 120 | 3.602335165e-9 | 8.4434 |
-| 1 PB | RS(4,2) | 13 / 78 | 1560 | 4.683035613e-8 | 7.3295 |
-| 10 PB | RS(4,2) | 125 / 750 | 15000 | 4.502917950e-7 | 6.3465 |
-| 10 TB | RS(10,4) | 1 / 14 | 280 | 1.803821954e-15 | 14.7438 |
-| 1 PB | RS(10,4) | 5 / 70 | 1400 | 9.019109771e-15 | 14.0448 |
-| 10 PB | RS(10,4) | 50 / 700 | 14000 | 9.019109771e-14 | 13.0448 |
+| Logical data | Scheme | Groups / disks (distinct nodes) | Raw provisioned TB | Annual loss proxy | Annual Markov approximation = planning | Planning nines |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 TB | 3 replicas | 1 / 3 | 60 | 1.801364982e-10 | 3.602927378e-10 | 9.4433 |
+| 1 PB | 3 replicas | 50 / 150 | 3000 | 9.006824870e-09 | 1.801463673e-08 | 7.7444 |
+| 10 PB | 3 replicas | 500 / 1500 | 30000 | 9.006824505e-08 | 1.801463527e-07 | 6.7444 |
+| 10 TB | RS(4,2) | 1 / 6 | 120 | 3.602335165e-09 | 7.205854731e-09 | 8.1423 |
+| 1 PB | RS(4,2) | 13 / 78 | 1560 | 4.683035613e-08 | 9.367610745e-08 | 7.0284 |
+| 10 PB | RS(4,2) | 125 / 750 | 15000 | 4.502917950e-07 | 9.007314390e-07 | 6.0454 |
+| 10 TB | RS(10,4) | 1 / 14 | 280 | 1.803821954e-15 | 4.331355593e-14 | 13.3634 |
+| 1 PB | RS(10,4) | 5 / 70 | 1400 | 9.019109771e-15 | 2.165677797e-13 | 12.6644 |
+| 10 PB | RS(10,4) | 50 / 700 | 14000 | 9.019109771e-14 | 2.165677797e-12 | 11.6644 |
 
 Hand reconstruction: `q=5.479301935562333e-5`. For r=3, B=q² and
 `n*lambda*B=.06*q²=1.8013649820634276e-10/year` per group.
 For 4+2, `B=10*q²*(1-q)^3+10*q³*(1-q)^2+5*q^4*(1-q)+q^5`,
 yielding intensity `3.602335171445882e-9/year` per group.
 For 10+4, sum j=4..13 above; intensity `1.8038219541030054e-15/year`.
-Values above rounded only for display. Their extreme precision demonstrates
+Hand-checked Markov per-group rates (lambda=.02, tau=1/365):
+three replicas `6*.02^3/365^2 = 3.602927378495028e-10/year`;
+RS4+2 `120*.02^3/365^2 = 7.205854756990055e-9/year`;
+RS10+4 `240240*.02^5/365^4 = 4.331355593467920e-14/year`.
+Apply `1-exp(-groups*rate)` to obtain the second probability column, which is
+larger in every displayed case. Values above rounded only for display. Their extreme precision demonstrates
 reproducibility, **not confidence in the assumptions**.
 
-Repair sensitivity: 10 PB/r=3/500 groups, all else fixed, gives
-6 h: `5.629496896e-9`; 24 h: `9.006824505e-8`;
-72 h: `8.105250855e-7`; 168 h: `4.411883803e-6`.
-At small q, loss scales approximately as repair_time^m, and lambda^(m+1).
-A 100x intensity sensitivity factor at 24 h yields about `9.00678e-6`,
-not a certified treatment of correlated events.
+Repair sensitivity: 10 PB/r=3/500 groups, all else fixed:
+
+| Repair parameter | Annual proxy | Annual Markov approximation = planning |
+| --- | --- | --- |
+| 6 h | 5.629496896e-9 | 1.125914799e-8 |
+| 24 h | 9.006824505e-8 | 1.801463527e-7 |
+| 72 h | 8.105250855e-7 | 1.621316006e-6 |
+| 168 h | 4.411883803e-6 | 8.827133118e-6 |
+
+At small q, loss scales approximately as repair_time^m and lambda^(m+1).
+A 100x intensity sensitivity factor at 24 h yields planning probability
+`1.801447463e-5` (proxy `9.00678e-6`); this is not a certified treatment of
+correlated events. Both estimates remain conditional on omitted failure modes.
 
 ## Candidate scheme mapping
 
