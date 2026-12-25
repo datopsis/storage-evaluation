@@ -22,7 +22,7 @@ candidate conformance. See [index](README.md) for the seven completed topics.
 | 10 | End-to-end observability and causal event replay | Can an operator trace a catalog commit through STS, object writes, checksums, repair and replication without logging secrets? | [OpenTelemetry](https://opentelemetry.io/docs/), Prometheus/Loki and Kafka/Debezium in [register](CATEGORIES.md) | Bounded-cardinality signals, audit/event identity, replay/dedup contract and measured missing-event behavior |
 | 11 | Host integrity and physical power loss | Which durable-ack/flush promises survive physical failure, not only SIGKILL? How are raw BlueStore and supported filesystems compared fairly? | [Host/EC2 plan](HOST-FILESYSTEM-EC2.md), [fio project](https://github.com/axboe/fio), [xfstests](https://git.kernel.org/pub/scm/fs/xfs/xfstests-dev.git/) as later tool leads | Authorized lab/CI plan with external acknowledged ledger and exact device firmware; no local acquisition/runs here |
 | 12 | Shared cache isolation and table maintenance economics | Which immutable cache key, tenant authority and scheduling policy prevents stale reads and GC interference? | [lakeFS architecture](https://docs.lakefs.io/concepts/architecture/), JuiceFS/Alluxio register, Tectonic/Hudi/Lakehouse papers in [bibliography](PAPERS-LAYOUTS-VERSIONING.md) | First quantify reuse, small-file distribution and maintenance load; Alluxio maintenance-channel evidence remains unresolved |
-| 13 | Lower-repair-bandwidth codes and heterogeneous media | Does a supported LRC/Clay profile improve repair completion after counting helper fan-in, subpacketization and CPU? | Azure LRC, Clay and regenerating-code [sources](PAPERS-LAYOUTS-VERSIONING.md), Ceph EC plugin docs | Supported pinned configuration and failure-pattern analysis before any benchmark; basic calculator is not an LRC model |
+| 13 | Lower-repair-bandwidth codes and heterogeneous media | Does a supported LRC/Clay profile improve repair completion after counting helper fan-in, subpacketization and CPU? | Azure LRC, Clay and regenerating-code [sources](PAPERS-LAYOUTS-VERSIONING.md), Ceph EC plugin docs | Supported pinned configuration and failure-pattern analysis before any benchmark; dual-model calculator is not an LRC model |
 
 ## New project/category leads are not new dependencies
 
@@ -69,8 +69,21 @@ Replacing it does not automatically supply the missing operational components.
 
 Derived, not measured; full assumptions and sources in [Durability/DR](DURABILITY-DR.md):
 2% annualized disk event rate, independent disjoint groups, fully protected data,
-24 h fixed repair, no metadata/latent/domain/software loss. At 10 PB, annual
-payload-loss proxy: r=3 `9.0068e-8`, RS4+2 `4.5029e-7`, RS10+4 `9.0191e-14`.
+24 h repair parameter (proxy window / serial Markov mean repair time), no
+metadata/latent/domain/software loss. **Planning uses the MORE PESSIMISTIC of
+proxy and serial-repair Markov approximation**, not the proxy alone. The latter
+loss intensity is approximately m! larger: 2x for r=3/RS4+2 and 24x for RS10+4.
+
+| Logical data | Three replicas: annual planning loss | RS4+2: annual planning loss | RS10+4: annual planning loss |
+| --- | --- | --- | --- |
+| 10 TB | 3.602927378e-10 | 7.205854731e-9 | 4.331355593e-14 |
+| 1 PB | 1.801463673e-8 | 9.367610745e-8 | 2.165677797e-13 |
+| 10 PB | 1.801463527e-7 | 9.007314390e-7 | 2.165677797e-12 |
+
+All displayed planning values select the serial-repair Markov approximation;
+the [full comparison](DURABILITY-DR.md) retains both probability columns, group
+counts, hand calculations and cited repair assumptions. The tool reports both
+and retains legacy proxy nines separately from `planning_model_nines`.
 These are not service durability estimates. A hypothetical .001/year destructive
 site hazard imposes about `.0009995` annual loss without a separate site copy.
 At 1 GB/s useful restore bandwidth: 10 TB 2.78 h; 1 PB 11.57 days; 10 PB 115.74 days.
