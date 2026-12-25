@@ -7,3 +7,4 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 2. [Layouts, versioning and migration papers](PAPERS-LAYOUTS-VERSIONING.md): annotated sources and trade-offs.
 3. [AWS S3 public internals and contracts](AWS-S3-INTERNALS.md): vendor statements, evidence limits and requirement mapping.
 4. [Durability and backup/DR calculations](DURABILITY-DR.md): explicit failure assumptions, three-size examples and recovery bounds.
+5. [Host filesystems and future EC2 matrix](HOST-FILESYSTEM-EC2.md): engine layouts, fault boundaries and dated planning costs.
