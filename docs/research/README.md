@@ -11,3 +11,7 @@ no runtime, cloud access, candidate acquisition or performance qualification.
 6. [Quantum-era storage security](QUANTUM-STORAGE-SECURITY.md): platform-aligned profiles, key custody, standards and capability gaps.
 7. [Distributed designs and calculator](DISTRIBUTED-DESIGNS.md): protocol/placement comparison plus dual-model standard-library planning tool.
 8. [Ranked open questions and handoff](OPEN-QUESTIONS.md): follow-up topics, gaps, planning numbers and unverified boundaries.
+
+Follow-up design (2026-12-26): [EC2 performance plan and cost model](../PERF-PLAN.md),
+[AWS infrastructure handoff](../AWS-REQUIREMENTS.md), and
+[Ansible design](../ANSIBLE-DESIGN.md). No resources or runtime work authorized.
