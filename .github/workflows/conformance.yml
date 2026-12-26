@@ -529,6 +529,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: 'postgres: Acquire, verify, and build from the locked bundle'
+        if: ${{ !cancelled() }}
         env:
           TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
           SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
@@ -542,6 +543,7 @@ jobs:
         run: bash scripts/build-offline.sh
         working-directory: postgres-source
       - name: 'postgres: Prove acquisition material is absent from the final image'
+        if: ${{ !cancelled() }}
         run: |
           if docker history --no-trunc --format '{{.CreatedBy}}' "${TEST_IMAGE}" | grep -E 'download[.]postgresql[.]org|dnf-srpms[.]postgresql[.]org|cdn-ubi[.]redhat[.]com|security[.]access[.]redhat[.]com|RPM-GPG-KEY|[.]artifact-bundle|/tmp/artifacts'; then
             echo 'forbidden acquisition material found in final image history' >&2
@@ -572,6 +574,7 @@ jobs:
           GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
         working-directory: postgres-source
       - name: 'postgres: Confirm loaded image architecture'
+        if: ${{ !cancelled() }}
         env:
           TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
           SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
@@ -581,6 +584,7 @@ jobs:
         run: test "$(docker image inspect --format '{{.Architecture}}' "${TEST_IMAGE}")" = "${EXPECTED_ARCHITECTURE}"
         working-directory: postgres-source
       - name: 'postgres: Generate SPDX SBOM with Syft'
+        if: ${{ !cancelled() }}
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
         with:
           image: ${{ env.TEST_IMAGE }}
@@ -595,6 +599,7 @@ jobs:
           PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
           GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
       - name: 'postgres: Prove acquisition material is absent from the SBOM'
+        if: ${{ !cancelled() }}
         run: test -z "$(grep -E 'download[.]postgresql[.]org|dnf-srpms[.]postgresql[.]org|cdn-ubi[.]redhat[.]com|security[.]access[.]redhat[.]com|RPM-GPG-KEY|[.]artifact-bundle|/tmp/artifacts'
           "${SBOM_FILE}" || true)"
         env:
@@ -604,8 +609,8 @@ jobs:
           GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
         working-directory: postgres-source
       - name: 'postgres: Record all Trivy findings'
+        if: ${{ !cancelled() }}
         id: postgres-trivy
-        if: ${{ !cancelled() && hashFiles(env.SBOM_FILE) != '' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: ${{ env.TEST_IMAGE }}
@@ -622,8 +627,8 @@ jobs:
           PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
           GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
       - name: 'postgres: Record all Grype findings'
+        if: ${{ !cancelled() }}
         id: postgres-grype
-        if: ${{ !cancelled() && hashFiles(env.SBOM_FILE) != '' }}
         uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
         with:
           sbom: ${{ env.SBOM_FILE }}

@@ -41,6 +41,11 @@ def main():
         probe = subprocess.run([runtime, "image", "inspect", os.environ.get(image_env, "missing")],
                                capture_output=True)
         if probe.returncode:
+            # Keep built-image identity evidence even if a security gate
+            # refused import/admission. It cannot authorize a runtime test.
+            probe = subprocess.run(["docker", "image", "inspect", os.environ.get(image_env, "missing")],
+                                   capture_output=True)
+        if probe.returncode:
             fixture_ready = False
             continue
         image = json.loads(probe.stdout)[0]
