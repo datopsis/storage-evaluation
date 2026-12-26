@@ -370,6 +370,6 @@ Asked one at a time after this PR. Recommendation first.
 | O2 | Apply the "Protect main" ruleset to this repository (owner-only setting). | Yes, same as the other repos, with `lint` required. |
 | O3 | License policy: is AGPL-3.0 (Garage, MinIO) acceptable for self-hosted use and a later managed service? | Acceptable for unmodified self-hosted use; flag for managed mode and decide at phase 5 with legal advice. |
 | O4 | Scoring weights in section 5. | Decided 2026-12-26: weights kept; no automatic elimination, all results listed for the owner. |
-| O5 | Performance: GitHub runners only (relative numbers), or dedicated hardware later for absolute numbers? | Runners only for now; dedicated hardware only if two finalists are close. |
+| O5 | Performance: GitHub runners only (relative numbers), or dedicated hardware later for absolute numbers? | Decided 2026-12-26: plan EC2 benchmarks now; provisioning via the datopsis/aws-infrastructure agent with owner approval. |
 | O6 | Build-our-own horizon (section 6, condition 2). | 6 months. |
 | O7 | Port the seaweedfs-ubi suites into this repository (copy with recorded source commit) rather than calling them across repositories. | Yes: keeps the suite candidate-neutral and pinned. |
