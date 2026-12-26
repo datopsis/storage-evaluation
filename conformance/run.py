@@ -62,6 +62,13 @@ def main():
                          "identity_verified": valid,
                          "admission": os.environ.get("FIXTURE_OUTCOME", "not-verified")})
         (output / (name + ".inspect.json")).write_text(json.dumps(image, indent=2) + "\n")
+    security = []
+    for name in ('seaweedfs', 'lakekeeper', 'postgres'):
+        path = Path(os.environ['RUNNER_TEMP']) / 'gate-evidence' / (name + '.json')
+        security.append(json.loads(path.read_text()) if path.exists() else
+                        {'image': name, 'outcome': 'fail', 'exit_code': None,
+                         'blocking_findings': [], 'error': 'gate evidence missing'})
+    (output / 'security-gates.json').write_text(json.dumps(security, indent=2) + '\n')
     failures = 0
     summary = [f"# SeaweedFS baseline ({arch})", "", "Comparison: seaweedfs-ubi run 49482362604.", ""]
     for suite, (requirement, _, _) in SUITES.items():
@@ -85,6 +92,9 @@ def main():
                 log.seek(0)
                 results, counts, matched = verdicts(suite, log.read(), code)
         failures += not matched
+        for gate in security:
+            results.append({'id': 'PKG-' + gate['image'].upper(), 'requirement': 'R-PKG-004',
+                            'outcome': gate['outcome'], 'detail': json.dumps(gate, sort_keys=True)})
         write_record(output / f"{suite}-{arch}.json", suite, arch,
                      artifact or {"source": "source commit " + SOURCE_COMMIT,
                                   "sha256": "0" * 64},
@@ -93,6 +103,8 @@ def main():
         line = f"- {label}: {'PASS' if matched else 'NOT VERIFIED / FAIL'}; counts: {json.dumps(counts, sort_keys=True)}"
         print(line, flush=True)
         summary.append(line)
+    if any(g['outcome'] == 'fail' for g in security):
+        summary.insert(2, '**R-PKG-004 not met. Image scans are evidence; conformance decides job outcome.**')
     summary += ["", "STS expected: 75 helper + 6 shell = 81. Signature: 52 helper + 1 log check.",
                 "S3: 28 helper + 1 log check. Iceberg has no published result in the comparison run."]
     (output / "SUMMARY.md").write_text("\n".join(summary) + "\n")

@@ -244,3 +244,15 @@ other coverage gaps remain as listed in the requirements catalogue.
 - `wrapt==2.5.2`
 - `yarl==1.25.1`
 - `zstandard==0.25.0`
+
+## Owner decision: scan evidence (2026-12-26)
+
+Image scans and source gates now provide evidence rather than admission in this
+repository. Every source gate executes unchanged; `capture_gate.py` explicitly
+captures its exit code and blocking findings (scanner, ID, package, installed
+version and reason). Each suite record contains R-PKG-004 results, and a failed
+gate prominently marks the job summary `R-PKG-004 not met`. The disposable
+runner continues to the shared conformance assertions, which decide the job
+outcome. Source pins, image identity checks and assertions remain unchanged.
+This dated owner decision supersedes the earlier admission-blocking descriptions
+above; historical run reports retain their original meaning.

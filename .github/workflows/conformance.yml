@@ -515,7 +515,7 @@ jobs:
           GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
           TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
           ARCHITECTURE: ${{ matrix.architecture }}
-        run: bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
+        run: python3 "$GITHUB_WORKSPACE/conformance/capture_gate.py" lakekeeper "security-results/${ARCHITECTURE}/gate.json" bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
         working-directory: lakekeeper-source
       - name: 'lakekeeper: retain fixture security evidence'
         if: ${{ always() }}
@@ -654,7 +654,7 @@ jobs:
           GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
           ARCHITECTURE: ${{ matrix.architecture }}
         run: |
-          bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
+          python3 "$GITHUB_WORKSPACE/conformance/capture_gate.py" postgres "vulnerability-summary-${ARCHITECTURE}.json" bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
         working-directory: postgres-source
       - name: 'postgres: retain fixture security evidence'
         if: ${{ always() }}
@@ -687,7 +687,7 @@ jobs:
         env:
           ARCHITECTURE: ${{ matrix.architecture }}
         run: |
-          python3 tests/lib/vulnerability_gate.py \
+          python3 "$GITHUB_WORKSPACE/conformance/capture_gate.py" seaweedfs "${RUNNER_TEMP}/vulnerabilities.json" python3 tests/lib/vulnerability_gate.py \
             "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.json" \
             "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json" \
             --arch "${ARCHITECTURE}" --repo-dir "${RUNNER_TEMP}/ubi-repos" \
