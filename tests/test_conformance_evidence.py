@@ -24,6 +24,12 @@ class EvidenceTests(unittest.TestCase):
     def test_valid_record(self):
         evidence.validate(self.record())
 
+    def test_s3_requirement_ids_are_valid(self):
+        record = self.record()
+        record["suite"]["name"] = "s3"
+        record["results"][0]["requirement"] = "R-S3-001"
+        evidence.validate(record)
+
     def test_reject_malformed_records(self):
         for field, value in (("arch", "x86"), ("version", ""), ("artifact", {"source": "x", "sha256": "tag"}),
                              ("results", []), ("run", {"run_id": "123"})):
@@ -67,12 +73,53 @@ class ProvenanceTests(unittest.TestCase):
         for row in rows:
             path = root.parent / row["file"]
             text = path.read_text()
-            self.assertIn("# Source: datopsis/seaweedfs-ubi", text)
-            self.assertIn("# Path: " + row["source"], text)
-            self.assertIn("# Commit: " + evidence.SOURCE_COMMIT, text)
+            comment = "--" if path.suffix == ".sql" else "#"
+            self.assertIn(comment + " Source: " + row.get("repository", "datopsis/seaweedfs-ubi"), text)
+            self.assertIn(comment + " Path: " + row["source"], text)
+            self.assertIn(comment + " Commit: " + row["commit"], text)
             if path.suffix != ".py":
                 continue
             lines = text.splitlines(keepends=True)
             offset = 1 if lines[0].startswith("#!") else 0
             original = "".join(lines[:offset] + lines[offset + 4:]).encode()
             self.assertEqual(hashlib.sha256(original).hexdigest(), row["sha256"], row["file"])
+
+
+class RuntimeLockTests(unittest.TestCase):
+    def test_trimmed_runtime_entries_keep_authorized_hashes(self):
+        import hashlib
+        import json
+        import re
+        root = MODULE.parent
+        rows = json.loads((root / "provenance.json").read_text())
+        entry = next(row for row in rows if row["file"] == "conformance/requirements.txt")
+        text = (root / "requirements.txt").read_text()
+        matches = list(re.finditer(r"^([a-z0-9-]+)==([^ \\\n]+)", text, re.M))
+        actual = {}
+        for i, match in enumerate(matches):
+            block = text[match.start():matches[i+1].start() if i+1 < len(matches) else len(text)]
+            hashes = re.findall(r"--hash=sha256:([a-f0-9]{64})", block)
+            self.assertTrue(hashes, match[1])
+            actual[match[1]] = {"version": match[2], "entry_sha256": hashlib.sha256(block.encode()).hexdigest(), "hash_count": len(hashes)}
+        self.assertEqual(actual, entry["entries"])
+        self.assertEqual(len(actual), 41)
+        self.assertEqual(actual["pyiceberg"]["version"], "0.12.0")
+        self.assertEqual(actual["pyarrow"]["version"], "25.0.1")
+        self.assertTrue({"pip-tools", "build", "pip", "setuptools", "ruff", "zizmor"}.isdisjoint(actual))
+
+
+class RecordWritingTests(unittest.TestCase):
+    def test_blocked_admission_writes_every_suite_record(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            for suite, (requirement, _, _) in evidence.SUITES.items():
+                path = Path(directory) / (suite + ".json")
+                evidence.write_record(path, suite, "arm64", {"source": "unadmitted source", "sha256": "0" * 64}, 123,
+                                      [{"id": suite.upper() + "-BLOCKED", "requirement": requirement,
+                                        "outcome": "not-verified", "detail": "image admission blocked"}], {})
+                record = json.loads(path.read_text())
+                evidence.validate(record)
+                self.assertEqual(record["results"][0]["outcome"], "not-verified")
+                if suite == "iceberg":
+                    self.assertEqual(record["comparison"], {"status": "ported, first run", "run_id": None})

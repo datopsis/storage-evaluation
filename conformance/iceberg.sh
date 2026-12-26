@@ -2,7 +2,7 @@
 # Source: datopsis/seaweedfs-ubi
 # Path: tests/iceberg.sh
 # Commit: f14386e430e14f79cc5e89869d8d36b1ed82f31e
-# Changes: Normalize endpoint/credential contract; Extract storage configuration/start into adapter; retain catalog, engine, assertions and exact dependency pins; use upstream bounded OCI pulls.
+# Changes: Authorized UBI database fixture and hash-locked Python runtime; normalize endpoint/credential contract; Extract storage configuration/start into adapter; retain catalog, engine, assertions and exact dependency pins; use upstream bounded OCI pulls.
 # Development-only Iceberg/S3 round trip against lakekeeper-ubi and this image.
 # The SeaweedFS profile is standalone: this is not multi-host, replication, or
 # inter-component security evidence. No image is published by this test.
@@ -13,7 +13,7 @@ source "${ADAPTER:?set ADAPTER to the engine adapter directory}/iceberg.sh"
 REPO_ROOT="$CONFORMANCE_ROOT"
 CONTAINER_RUNTIME="${CONTAINER_RUNTIME:-podman}"
 LAKEKEEPER_IMAGE="${LAKEKEEPER_IMAGE:-localhost/lakekeeper-ubi9:development}"
-POSTGRES_IMAGE="docker.io/library/postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:?set the authorized PostgreSQL fixture image}"
 ENGINE_IMAGE="docker.io/library/python:3.13.7-slim@sha256:5f55cdf0c5d9dc1a415637a5ccc4a9e18663ad203673173b8cda8f8dcacef689"
 PREFIX="conformance-iceberg-$$"
 NETWORK="${PREFIX}-net"
@@ -35,6 +35,7 @@ cleanup() {
 	runtime rm -f "$ENGINE" "$CATALOG" "$DATABASE" "$STORAGE" >/dev/null 2>&1 || true
 	runtime volume rm -f "$DATA_VOLUME" >/dev/null 2>&1 || true
 	runtime volume rm -f "$CONFIG_VOLUME" >/dev/null 2>&1 || true
+	cleanup_postgres
 	runtime network rm -f "$NETWORK" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -92,9 +93,8 @@ api() {
 }
 
 start_engine() {
-	# Runtime installation is a development fixture, not a hermetic or release
-	# toolchain. Version and base-image pins are recorded; transitive wheels are
-	# not yet hash-locked, so this result cannot close candidate evidence.
+	# Exact runtime closure and every wheel hash copied from the authorized
+	# lakehouse-integration lock. The independent engine remains disposable.
 	runtime run -d --name "$ENGINE" --network "$NETWORK" --read-only \
 		--user 1000:1000 --cap-drop=ALL --security-opt=no-new-privileges \
 		--tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 \
@@ -106,8 +106,9 @@ start_engine() {
 		-e PIP_DISABLE_PIP_VERSION_CHECK=1 \
 		-e PIP_NO_INPUT=1 \
 		"$ENGINE_IMAGE" sleep infinity >/dev/null
+	runtime cp "${CONFORMANCE_ROOT}/requirements.txt" "${ENGINE}:/tmp/requirements.txt"
 	runtime exec "$ENGINE" pip install --quiet --no-input --no-cache-dir \
-		--target /tmp/iceberg "pyiceberg[s3fs,pyarrow]==0.12.0" "pyarrow==25.0.1"
+		--require-hashes --retries 2 --timeout 60 --only-binary=:all: --target /tmp/iceberg -r /tmp/requirements.txt
 }
 
 run_engine() {
@@ -129,9 +130,8 @@ main() {
 	done
 	ACCESS_KEY="iceberg$("$PYTHON" -c 'import secrets; print(secrets.token_hex(12))')"
 	SECRET_KEY="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(36))')"
-	POSTGRES_PASSWORD="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(36))')"
+	POSTGRES_PASSWORD="$postgres_password"
 	ENCRYPTION_KEY="$("$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(36))')"
-	"$PYTHON" "${SOURCE_ROOT:?}/scripts/lib/download.py" "$CONTAINER_RUNTIME" "$POSTGRES_IMAGE"
 	"$PYTHON" "${SOURCE_ROOT:?}/scripts/lib/download.py" "$CONTAINER_RUNTIME" "$ENGINE_IMAGE"
 	local database_url="postgres://lakekeeper:${POSTGRES_PASSWORD}@${DATABASE}:5432/lakekeeper"
 	runtime network create "$NETWORK" >/dev/null
@@ -141,10 +141,8 @@ main() {
 	s3_check deny-anonymous
 	printf 'ok    authenticated warehouse bucket exists in guarded standalone S3\n'
 
-	runtime run -d --name "$DATABASE" --network "$NETWORK" --network-alias "$DATABASE" \
-		-e POSTGRES_USER=lakekeeper -e POSTGRES_DB=lakekeeper \
-		-e "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}" "$POSTGRES_IMAGE" >/dev/null
-	wait_for "$DATABASE" runtime exec "$DATABASE" pg_isready -U lakekeeper -d lakekeeper
+	start_postgres
+	assert_postgres_contract
 	runtime run --rm --network "$NETWORK" --read-only --cap-drop=ALL \
 		--security-opt=no-new-privileges \
 		-e "LAKEKEEPER__PG_DATABASE_URL_WRITE=${database_url}" \
@@ -204,5 +202,18 @@ main() {
 	done
 	printf 'PASS  development Iceberg/S3 round trip (standalone; not release-candidate evidence)\n'
 }
+
+# The authorized UBI database uses least-privilege role provisioning and
+# packaged extensions. Retain the source fixture contract unchanged.
+runtime="$CONTAINER_RUNTIME"
+prefix="$PREFIX"
+postgres_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')"
+postgres_image="$POSTGRES_IMAGE"
+readonly_runtime_args=(--read-only)
+no_new_privileges=no-new-privileges
+database="$DATABASE"
+network="$NETWORK"
+repository_root="$CONFORMANCE_ROOT"
+source "${CONFORMANCE_ROOT}/lib/postgresql.sh"
 
 main "$@"

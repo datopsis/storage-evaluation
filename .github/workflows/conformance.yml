@@ -2,6 +2,14 @@
 # Path: .github/workflows/ci.yml
 # Commit: f14386e430e14f79cc5e89869d8d36b1ed82f31e
 # Changes: Extract native build/admission; pin source checkout; run shared port and retain sanitized evidence.
+# Source: datopsis/lakekeeper-ubi
+# Path: .github/workflows/ci.yml
+# Commit: 9f6f0f663f6cee0e550e5358e9ed5504e18c6bc8
+# Changes: Native fixture build/admission steps; source-relative paths; no build cache; read-only token.
+# Source: datopsis/postgresql-lakekeeper-ubi
+# Path: .github/workflows/ci.yml
+# Commit: 9c59a868f2a4c59dd8590dc21f753d06ce3a4b53
+# Changes: Native fixture build/admission steps; pinned revision labels; source-relative paths; no build cache.
 name: Conformance
 on:
   pull_request:
@@ -37,6 +45,8 @@ jobs:
       CONTAINER_RUNTIME: podman
       IMAGE: localhost/seaweedfs-ubi:conformance-${{ matrix.architecture }}
       ARCHITECTURE: ${{ matrix.architecture }}
+      LAKEKEEPER_IMAGE: localhost/lakekeeper-ubi9:conformance
+      POSTGRES_IMAGE: localhost/postgresql-lakekeeper-ubi:conformance
     steps:
       - name: Check out evaluation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +58,20 @@ jobs:
           repository: datopsis/seaweedfs-ubi
           ref: f14386e430e14f79cc5e89869d8d36b1ed82f31e
           path: source
+          persist-credentials: false
+      - name: Check out authorized Lakekeeper source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: datopsis/lakekeeper-ubi
+          ref: 9f6f0f663f6cee0e550e5358e9ed5504e18c6bc8
+          path: lakekeeper-source
+          persist-credentials: false
+      - name: Check out authorized PostgreSQL source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: datopsis/postgresql-lakekeeper-ubi
+          ref: 9c59a868f2a4c59dd8590dc21f753d06ce3a4b53
+          path: postgres-source
           persist-credentials: false
       - name: Confirm native host and source pin
         env:
@@ -311,7 +335,350 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-dnf python3-rpm
 
+      - name: Set up native Docker builder for authorized fixtures
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        with:
+          driver: docker
+      - name: 'lakekeeper: Test native RPM ordering and fail-closed policy'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-rpm
+          /usr/bin/python3 -m unittest discover -s tests -p 'test_ubi_vulnerability_gate.py' -v
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Acquire and verify the locked artifact'
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          PATH="$GITHUB_WORKSPACE/conformance/fixture-tools:$PATH" \
+            LAKEKEEPER_LOCK="$PWD/artifacts/lakekeeper.lock.json" \
+            bash scripts/fetch-artifacts.sh --arch "$ARCHITECTURE"
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Read source and artifact-lock provenance'
+        id: lakekeeper-metadata
+        run: bash scripts/build-metadata.sh >> "${GITHUB_OUTPUT}"
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Build test image'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: lakekeeper-source
+          file: lakekeeper-source/Containerfile
+          build-contexts: bundle=lakekeeper-source/.artifact-bundle/${{ matrix.architecture }}
+          build-args: |
+            SOURCE_REVISION=${{ steps.lakekeeper-metadata.outputs.SOURCE_REVISION }}
+            LOCK_SHA256=${{ steps.lakekeeper-metadata.outputs.LOCK_SHA256 }}
+          network: none
+          platforms: linux/${{ matrix.architecture }}
+          load: true
+          push: false
+          tags: ${{ env.TEST_IMAGE }}
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+      - name: 'lakekeeper: Confirm loaded image architecture'
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: test "$(docker image inspect --format '{{.Architecture}}' "${TEST_IMAGE}")" = "${EXPECTED_ARCHITECTURE}"
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Verify loaded image provenance labels'
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          CONTAINER_RUNTIME: docker
+          IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: python3 tests/image-provenance.py
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Confirm the locked binary suits the locked base image'
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          CONTAINER_RUNTIME: docker
+          IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: bash tests/check-runtime-requirements.sh
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Confirm the image satisfies the binary at runtime'
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          CONTAINER_RUNTIME: docker
+          IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: bash tests/runtime-dependencies.sh
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: Scan image with Trivy'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.TEST_IMAGE }}
+          format: json
+          output: ${{ env.TRIVY_ALL }}
+          exit-code: '0'
+          ignore-unfixed: false
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          version: v0.74.0
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+      - name: 'lakekeeper: Generate SPDX SBOM with Syft'
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        with:
+          image: ${{ env.TEST_IMAGE }}
+          format: spdx-json
+          output-file: ${{ env.SBOM_FILE }}
+          syft-version: v1.51.1
+          upload-artifact: false
+          upload-release-assets: false
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+      - name: 'lakekeeper: Record Grype SARIF'
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        with:
+          sbom: ${{ env.SBOM_FILE }}
+          output-format: sarif
+          output-file: ${{ env.GRYPE_SARIF }}
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: false
+          cache-db: false
+          grype-version: v0.118.0
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+      - name: 'lakekeeper: Record all Grype findings'
+        if: ${{ always() && hashFiles(env.SBOM_FILE) != '' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        with:
+          sbom: ${{ env.SBOM_FILE }}
+          output-format: json
+          output-file: ${{ env.GRYPE_ALL }}
+          severity-cutoff: negligible
+          only-fixed: false
+          fail-build: false
+          cache-db: false
+          grype-version: v0.118.0
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+      - name: 'lakekeeper: Gate fixes against the native UBI repositories'
+        if: ${{ always() }}
+        env:
+          TEST_IMAGE: ${{ env.LAKEKEEPER_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/lakekeeper-source/lakekeeper-${{ matrix.architecture }}.spdx.json
+          GRYPE_SARIF: ${{ github.workspace }}/lakekeeper-source/grype-${{ matrix.architecture }}.sarif
+          GRYPE_ALL: ${{ github.workspace }}/lakekeeper-source/grype-all-${{ matrix.architecture }}.json
+          TRIVY_ALL: ${{ github.workspace }}/lakekeeper-source/trivy-all-${{ matrix.architecture }}.json
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
+        working-directory: lakekeeper-source
+      - name: 'lakekeeper: retain fixture security evidence'
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lakekeeper-security-${{ matrix.architecture }}
+          path: |-
+            lakekeeper-source/*.json
+            lakekeeper-source/security-results/
+            lakekeeper-source/vulnerability-summary-*.md
+          if-no-files-found: warn
+          retention-days: 14
+      - name: 'postgres: Acquire, verify, and build from the locked bundle'
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+          BUILD_METADATA_FILE: provenance-${{ matrix.architecture }}.json
+          BUILDX_METADATA_PROVENANCE: min
+          CONTAINER_RUNTIME: docker
+          IMAGE: ${{ env.POSTGRES_IMAGE }}
+          RELEASE_REVISION: 9c59a868f2a4c59dd8590dc21f753d06ce3a4b53
+        run: bash scripts/build-offline.sh
+        working-directory: postgres-source
+      - name: 'postgres: Prove acquisition material is absent from the final image'
+        run: |
+          if docker history --no-trunc --format '{{.CreatedBy}}' "${TEST_IMAGE}" | grep -E 'download[.]postgresql[.]org|dnf-srpms[.]postgresql[.]org|cdn-ubi[.]redhat[.]com|security[.]access[.]redhat[.]com|RPM-GPG-KEY|[.]artifact-bundle|/tmp/artifacts'; then
+            echo 'forbidden acquisition material found in final image history' >&2
+            exit 1
+          fi
+          test -s "${PROVENANCE_FILE}"
+          if grep -E 'download[.]postgresql[.]org|dnf-srpms[.]postgresql[.]org|cdn-ubi[.]redhat[.]com|security[.]access[.]redhat[.]com|RPM-GPG-KEY|[.]artifact-bundle|/tmp/artifacts' "${PROVENANCE_FILE}"; then
+            echo 'forbidden acquisition material found in build provenance' >&2
+            exit 1
+          fi
+          docker run --rm --user 0 --entrypoint /bin/sh "${TEST_IMAGE}" -ec '
+            for path in /etc/dnf /etc/pki/entitlement /etc/pki/rpm-gpg /etc/rhsm /etc/yum.repos.d /var/cache/dnf /var/cache/yum; do
+              if test -e "${path}"; then
+                echo "forbidden final-image path: ${path}" >&2
+                exit 1
+              fi
+            done
+            if find / -xdev -type f \( -name "*RPM-GPG-KEY*" -o -name "*.repo" -o -perm /6000 -o -perm -0002 \) -print -quit | grep -q .; then
+              echo "forbidden key, repository, privilege, or writable file found" >&2
+              find / -xdev -type f \( -name "*RPM-GPG-KEY*" -o -name "*.repo" -o -perm /6000 -o -perm -0002 \) -print >&2
+              exit 1
+            fi
+          '
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+        working-directory: postgres-source
+      - name: 'postgres: Confirm loaded image architecture'
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: test "$(docker image inspect --format '{{.Architecture}}' "${TEST_IMAGE}")" = "${EXPECTED_ARCHITECTURE}"
+        working-directory: postgres-source
+      - name: 'postgres: Generate SPDX SBOM with Syft'
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+        with:
+          image: ${{ env.TEST_IMAGE }}
+          format: spdx-json
+          output-file: ${{ env.SBOM_FILE }}
+          syft-version: v1.51.1
+          upload-artifact: false
+          upload-release-assets: false
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+      - name: 'postgres: Prove acquisition material is absent from the SBOM'
+        run: test -z "$(grep -E 'download[.]postgresql[.]org|dnf-srpms[.]postgresql[.]org|cdn-ubi[.]redhat[.]com|security[.]access[.]redhat[.]com|RPM-GPG-KEY|[.]artifact-bundle|/tmp/artifacts'
+          "${SBOM_FILE}" || true)"
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+        working-directory: postgres-source
+      - name: 'postgres: Record all Trivy findings'
+        id: postgres-trivy
+        if: ${{ !cancelled() && hashFiles(env.SBOM_FILE) != '' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.TEST_IMAGE }}
+          format: json
+          output: postgres-source/trivy-all-${{ matrix.architecture }}.json
+          exit-code: '0'
+          ignore-unfixed: false
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          trivyignores: ''
+          version: v0.74.0
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+      - name: 'postgres: Record all Grype findings'
+        id: postgres-grype
+        if: ${{ !cancelled() && hashFiles(env.SBOM_FILE) != '' }}
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439
+        with:
+          sbom: ${{ env.SBOM_FILE }}
+          output-format: json
+          output-file: ${{ env.GRYPE_ALL }}
+          severity-cutoff: negligible
+          only-fixed: false
+          fail-build: false
+          cache-db: false
+          grype-version: v0.118.0
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+      - name: 'postgres: Block fixes available from UBI and fail closed on uncertainty'
+        timeout-minutes: 11
+        if: ${{ always() }}
+        env:
+          TEST_IMAGE: ${{ env.POSTGRES_IMAGE }}
+          SBOM_FILE: ${{ github.workspace }}/postgres-source/postgresql-${{ matrix.architecture }}.spdx.json
+          PROVENANCE_FILE: provenance-${{ matrix.architecture }}.json
+          GRYPE_ALL: ${{ github.workspace }}/postgres-source/grype-all-${{ matrix.architecture }}.json
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          bash scripts/run-vulnerability-gate.sh "${ARCHITECTURE}"
+        working-directory: postgres-source
+      - name: 'postgres: retain fixture security evidence'
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: postgres-security-${{ matrix.architecture }}
+          path: |-
+            postgres-source/*.json
+            postgres-source/security-results/
+            postgres-source/vulnerability-summary-*.md
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Import admitted fixtures into conformance runtime
+        working-directory: .
+        run: |-
+          for fixture in "$LAKEKEEPER_IMAGE" "$POSTGRES_IMAGE"; do
+            archive="${RUNNER_TEMP}/fixture-image.tar"
+            docker save --output "$archive" "$fixture"
+            podman load --input "$archive"
+            test "$(docker image inspect --format '{{.Id}}' "$fixture")" = "$(podman image inspect --format '{{.Id}}' "$fixture")"
+            rm "$archive"
+          done
+      - name: Fixture admission completed
+        id: fixtures
+        working-directory: .
+        run: echo 'admitted=true' >> "$GITHUB_OUTPUT"
       - name: Gate fixes installable from UBI repositories
+        id: seaweed-gate
+        if: ${{ always() }}
         env:
           ARCHITECTURE: ${{ matrix.architecture }}
         run: |
@@ -334,6 +701,7 @@ jobs:
           retention-days: 14
 
       - name: Image admission completed
+        if: ${{ always() && steps.seaweed-gate.outcome == 'success' }}
         id: admission
         run: echo 'admitted=true' >> "$GITHUB_OUTPUT"
       - name: Run shared assertions and write evidence
@@ -341,6 +709,9 @@ jobs:
         working-directory: .
         env:
           BUILD_OUTCOME: ${{ steps.admission.outcome }}
+          FIXTURE_OUTCOME: ${{ steps.fixtures.outcome }}
+          LAKEKEEPER_SOURCE_ROOT: ${{ github.workspace }}/lakekeeper-source
+          POSTGRES_SOURCE_ROOT: ${{ github.workspace }}/postgres-source
           EVIDENCE_DIR: ${{ runner.temp }}/conformance-evidence
           SOURCE_ROOT: ${{ github.workspace }}/source
         run: python3 conformance/run.py

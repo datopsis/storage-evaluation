@@ -81,7 +81,7 @@
     "source": "tests/iceberg.sh",
     "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
     "sha256": "40a56518e98027f429ed0ca9b579420878ed1619331e7266023ec2e3d858bbf2",
-    "changes": "Normalize endpoint/credential contract; Extract storage configuration/start into adapter; retain catalog, engine, assertions and exact dependency pins; use upstream bounded OCI pulls."
+    "changes": "Extract storage adapter; authorized UBI PostgreSQL helper/SQL and 41-package hash-locked runtime; preserve Iceberg assertions."
   },
   {
     "file": "conformance/adapters/seaweedfs/iceberg.sh",
@@ -96,5 +96,252 @@
     "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
     "sha256": "e3b722fe2b4ac17bcdd6ca267815439fac73041292bacf10ff010a9e1338a602",
     "changes": "Extract native build/admission; pin source checkout; run shared port and retain sanitized evidence."
+  },
+  {
+    "file": "conformance/requirements.txt",
+    "repository": "datopsis/lakehouse-integration",
+    "source": "requirements.txt",
+    "commit": "efe9042e359adfb53189a60b6c3cd7b9f0eca804",
+    "sha256": "4dceb903f9f979bf4b19c477c4bfc1b0f6583719f899a20da1cc798ebd321892",
+    "changes": "Keep only PyIceberg/PyArrow runtime closure; preserve every selected version and hash.",
+    "entries": {
+      "aiobotocore": {
+        "version": "3.10.0",
+        "entry_sha256": "8cb430bf0c6498477f9c72aa3c01fd8f55aafea835efaed5ed87907d8729241a",
+        "hash_count": 2
+      },
+      "aiohappyeyeballs": {
+        "version": "2.7.1",
+        "entry_sha256": "d8d05c671c95bb147c8839a7e2062034c6fdd38a209745d385aa08ade9712600",
+        "hash_count": 2
+      },
+      "aiohttp": {
+        "version": "3.14.5",
+        "entry_sha256": "3b4f6464bfc502562f548add9770e3fe329501c9b152d8d8998ab4b4e4801319",
+        "hash_count": 161
+      },
+      "aioitertools": {
+        "version": "0.13.0",
+        "entry_sha256": "9209df3356a574e65b1d3915f494b8af454f66d08025e62ae0bd0af9ff10edac",
+        "hash_count": 2
+      },
+      "aiosignal": {
+        "version": "1.4.0",
+        "entry_sha256": "499de174c4aa321f8c63a9db4390e8fc66b8953b6304bb1352b2028d3e812baf",
+        "hash_count": 2
+      },
+      "annotated-types": {
+        "version": "0.8.0",
+        "entry_sha256": "2cba81b62db4c24143cb6d902dcdf829d3f2517c44c813f6a29fd35f4e754256",
+        "hash_count": 2
+      },
+      "attrs": {
+        "version": "26.1.0",
+        "entry_sha256": "5afca8f51a562d81c7293a32561b7686f01ddb2dea81bb7e6e26dba977c290a7",
+        "hash_count": 2
+      },
+      "botocore": {
+        "version": "1.43.117",
+        "entry_sha256": "3ba8705a2e037798b5a23e496ddbed2a41c0807e9a51694c579e22aa0fc34e85",
+        "hash_count": 2
+      },
+      "cachetools": {
+        "version": "8.0.0",
+        "entry_sha256": "84c637d97016646d48e2a19ee93443dc9163d027298953230aef39718f323e02",
+        "hash_count": 2
+      },
+      "certifi": {
+        "version": "2026.10.23",
+        "entry_sha256": "075ae0d9a6fcde11876bd6d1e2621d4664aaf91d48e09dcf72f663d392d07197",
+        "hash_count": 2
+      },
+      "charset-normalizer": {
+        "version": "3.5.2",
+        "entry_sha256": "7643c8b6c0052f1bd61bc34d171850a7f7c04f6966941c013f2f7c10c4cdca7f",
+        "hash_count": 172
+      },
+      "click": {
+        "version": "8.5.1",
+        "entry_sha256": "2b85ef124dd149a8081ece9533764accd189860ce52ddf87306106b26b443557",
+        "hash_count": 2
+      },
+      "frozenlist": {
+        "version": "1.8.0",
+        "entry_sha256": "9b0317bf439652366ccc9b5845a0dfe401c58fa8ec3fe7b3c5a9e39c42f74f39",
+        "hash_count": 130
+      },
+      "fsspec": {
+        "version": "2026.9.0",
+        "entry_sha256": "25b2de9ded4bd8c6c6a3364e6deb1db8775b7c36d659b6729365071af48f2c62",
+        "hash_count": 2
+      },
+      "idna": {
+        "version": "3.20",
+        "entry_sha256": "b1a1e2993cac03fc2c301f5cf7bf1db3ba8cdd6ffa7d4fa2784b06ce06198748",
+        "hash_count": 2
+      },
+      "jmespath": {
+        "version": "1.1.0",
+        "entry_sha256": "919ea47cd81b8bd07d2d79d66604ec015250db82e055720b5be76bf7d95507b7",
+        "hash_count": 2
+      },
+      "markdown-it-py": {
+        "version": "4.3.0",
+        "entry_sha256": "929c77e6c9131f28904151fa16b3132bd47e6df089cc60f8f94a4bc06a41005d",
+        "hash_count": 2
+      },
+      "mdurl": {
+        "version": "0.1.2",
+        "entry_sha256": "72c3d3b2877082f41ff1b1d1a38ca43702b636ed8a3a73412814a6b96cda6346",
+        "hash_count": 2
+      },
+      "mmh3": {
+        "version": "5.3.1",
+        "entry_sha256": "00b79f591763e1e682dbbfba0cc784f2924e8da919c88979b7dd624864c2e8a4",
+        "hash_count": 160
+      },
+      "multidict": {
+        "version": "7.2.1",
+        "entry_sha256": "f3c3ead3776a1901d48e980f4701f5ae452583b58fd1bd776b73e2c3a94ff725",
+        "hash_count": 151
+      },
+      "propcache": {
+        "version": "0.5.4",
+        "entry_sha256": "c908b0a427bed15fcb38cb7fc1a9dc3aab278dd7516fbc314701443c266823ec",
+        "hash_count": 138
+      },
+      "pyarrow": {
+        "version": "25.0.1",
+        "entry_sha256": "3d5bed037d70c2972579230160c7d3302857c3e3db9817110b5b2d5cfc8e55be",
+        "hash_count": 43
+      },
+      "pydantic": {
+        "version": "2.14.3",
+        "entry_sha256": "5d9abfff67c45e0e9bd33ef7adb7554ac34a9fd9ba9687f2e3fdce6e0cb84c9d",
+        "hash_count": 2
+      },
+      "pydantic-core": {
+        "version": "2.50.4",
+        "entry_sha256": "594b3b470c316dfec38bbbcfa21464dfabd43849a3189711f0677c89b7446467",
+        "hash_count": 140
+      },
+      "pygments": {
+        "version": "2.21.0",
+        "entry_sha256": "c913d19ac80ea7b82896c3da13ad0cf4eb6a0d4067339e59f4d1f0f1072a7b75",
+        "hash_count": 2
+      },
+      "pyiceberg": {
+        "version": "0.12.0",
+        "entry_sha256": "189134fa67ba0ab496902b690f5860a14aadf98b91477dd60d6a49bbd5a0f981",
+        "hash_count": 36
+      },
+      "pyparsing": {
+        "version": "3.3.3",
+        "entry_sha256": "d5307bc6b9a67d597a9827884bedf59f6825c284386dcfa26180e9f744054d40",
+        "hash_count": 2
+      },
+      "pyroaring": {
+        "version": "1.2.0",
+        "entry_sha256": "5410024ee8b64a250a2e775e509d177abae58b78e691b3d9b239021721a1b5d7",
+        "hash_count": 109
+      },
+      "python-dateutil": {
+        "version": "2.9.0.post0",
+        "entry_sha256": "5b2425a2ac411bd914734328bb7c6c8476ff4ad249d45d79ede97accf0450270",
+        "hash_count": 2
+      },
+      "requests": {
+        "version": "2.34.2",
+        "entry_sha256": "cae8d0b99a086219ae73a9c30f3ba20b7a7c40ddf50a3464407a4792785b9932",
+        "hash_count": 2
+      },
+      "rich": {
+        "version": "15.0.0",
+        "entry_sha256": "85682be68aa07f19faec44717e3bac7381655d94e529e1059a023d6ef78b082f",
+        "hash_count": 2
+      },
+      "s3fs": {
+        "version": "2026.9.0",
+        "entry_sha256": "c53bd3e412bb5ab1d51768434ac60a23668917934faee331b07cf0086110af38",
+        "hash_count": 2
+      },
+      "six": {
+        "version": "1.17.0",
+        "entry_sha256": "d6f0f5211499e1260bbe57caa73fa0642536dc4aaf1dcecabe8ed61d3c26b510",
+        "hash_count": 2
+      },
+      "strictyaml": {
+        "version": "1.7.3",
+        "entry_sha256": "e1d85fd596592ffd16f468a50740fc19ff19f4942da75df3e7c7d9c42d9ad20a",
+        "hash_count": 2
+      },
+      "tenacity": {
+        "version": "9.2.1",
+        "entry_sha256": "5dc3abc1ed9e35b23f475784a7e05e072dd4aadd8158fe6d06920b84e683162d",
+        "hash_count": 2
+      },
+      "typing-extensions": {
+        "version": "4.16.0",
+        "entry_sha256": "d179803307249f6ba9173a6a86819e94953521427d4db6759551d0ede0dcb076",
+        "hash_count": 2
+      },
+      "typing-inspection": {
+        "version": "0.4.5",
+        "entry_sha256": "d1a429f0fbdf5a75b6655cee619be387462d3de6fd456c4536cb8b04c21c8568",
+        "hash_count": 2
+      },
+      "urllib3": {
+        "version": "2.8.0",
+        "entry_sha256": "eba2f6b7a628a2bfbd584bdc737300071dac646a044ed13c15c74dbadccd90c9",
+        "hash_count": 2
+      },
+      "wrapt": {
+        "version": "2.5.2",
+        "entry_sha256": "671b6bb841319e6c7a69089d7e81ec19136343833fbf3da9cbb8eacce4ecf54d",
+        "hash_count": 101
+      },
+      "yarl": {
+        "version": "1.25.1",
+        "entry_sha256": "5fad74e94fae44d1d21f1f7b3f187c8c44b7c0fe9b7351c1a919f0f646bf210d",
+        "hash_count": 138
+      },
+      "zstandard": {
+        "version": "0.25.0",
+        "entry_sha256": "f8cecbdba07561bbd980893613e756508d96dbfa65b08055021a13e71850db51",
+        "hash_count": 99
+      }
+    }
+  },
+  {
+    "file": "conformance/lib/postgresql.sh",
+    "repository": "datopsis/lakekeeper-ubi",
+    "source": "tests/lib/postgresql.sh",
+    "commit": "9f6f0f663f6cee0e550e5358e9ed5504e18c6bc8",
+    "sha256": "2fabf531dc08edb6e2030b97f3b324b97039fec58d26dc46d3ea188c14dba4eb",
+    "changes": "Provenance header only; fixture and assertions unchanged."
+  },
+  {
+    "file": "conformance/examples/postgres-init.sql",
+    "repository": "datopsis/lakekeeper-ubi",
+    "source": "examples/postgres-init.sql",
+    "commit": "9f6f0f663f6cee0e550e5358e9ed5504e18c6bc8",
+    "sha256": "7b6f3953f9796d006438bbaa49afec0799ee64bd524ba596bceeb22570f56fe3",
+    "changes": "Provenance header only; fixture and assertions unchanged."
+  },
+  {
+    "file": ".github/workflows/conformance.yml",
+    "repository": "datopsis/lakekeeper-ubi",
+    "source": ".github/workflows/ci.yml",
+    "commit": "9f6f0f663f6cee0e550e5358e9ed5504e18c6bc8",
+    "sha256": "9e934dc259af3d058b04ccced93776e3d470a23938769eac014bd6ea3a2e6d69",
+    "changes": "Reuse native fixture build/admission; prefix source paths; no build cache; source-pinned revision labels; read-only token."
+  },
+  {
+    "file": ".github/workflows/conformance.yml",
+    "repository": "datopsis/postgresql-lakekeeper-ubi",
+    "source": ".github/workflows/ci.yml",
+    "commit": "9c59a868f2a4c59dd8590dc21f753d06ce3a4b53",
+    "sha256": "75a45ad3251ed59b916888e79f67fc121381063f1b282dc8820fdcd737ec474c",
+    "changes": "Reuse native fixture build/admission; prefix source paths; no build cache; source-pinned revision labels; read-only token."
   }
 ]
