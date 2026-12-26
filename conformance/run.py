@@ -57,7 +57,7 @@ def main():
         fixture_ready = fixture_ready and valid
         fixtures.append({"name": name, "source_commit": revision,
                          "source_repository": "datopsis/" + name + "-ubi",
-                         "image_digest": image["Id"], "digest_kind": "OCI image configuration",
+                         "image_digest": "sha256:" + image["Id"].removeprefix("sha256:"), "digest_kind": "OCI image configuration",
                          "artifact_lock_sha256": lock_sha, "arch": arch,
                          "identity_verified": valid,
                          "admission": os.environ.get("FIXTURE_OUTCOME", "not-verified")})

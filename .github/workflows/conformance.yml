@@ -674,7 +674,9 @@ jobs:
             archive="${RUNNER_TEMP}/fixture-image.tar"
             docker save --output "$archive" "$fixture"
             podman load --input "$archive"
-            test "$(docker image inspect --format '{{.Id}}' "$fixture")" = "$(podman image inspect --format '{{.Id}}' "$fixture")"
+            docker_id="$(docker image inspect --format '{{.Id}}' "$fixture")"
+            podman_id="$(podman image inspect --format '{{.Id}}' "$fixture")"
+            test "${docker_id#sha256:}" = "${podman_id#sha256:}"
             rm "$archive"
           done
       - name: Fixture admission completed
