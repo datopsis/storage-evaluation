@@ -235,12 +235,15 @@ advisory personally. Adversarial review is done by local Claude Code children.
 
 ### Scoring
 
-1. Any failed **Gate** requirement marks the candidate "not viable as is" and
-   sends the gap to section 6. No weighting can offset a Gate failure.
-2. Viable candidates get a weighted score on Major and Minor requirements.
-   Proposed weights (owner can change): security model 25 %, durability and HA
-   20 %, project health 15 %, operations 15 %, performance 15 %, packaging and
-   supply chain 5 %, managed-service readiness 5 %.
+1. No automatic elimination. Every shortlisted candidate is scored on every
+   requirement, including the **Gate** (must-have) ones (owner, O4,
+   2026-12-26). The report lists the Gate results separately and plainly, next
+   to the category scores; the owner makes the final choice from the compiled
+   results.
+2. Every candidate also gets a weighted score per category. Weights (owner
+   kept them, O4): security model 25 %, durability and HA 20 %, project health
+   15 %, operations 15 %, performance 15 %, packaging and supply chain 5 %,
+   managed-service readiness 5 %. Revisit after phase 3.
 3. Each requirement scores 0 (absent), 1 (partial or workaround), 2 (met, tested)
    or "not verified". "Not verified" scores 0 and is listed.
 4. The report shows the raw evidence next to every score.
@@ -286,7 +289,7 @@ Cheapest first. Each rung must be ruled out before the next is chosen.
 
 | Option | What it means | Rough cost (to refine in phase 5) |
 | --- | --- | --- |
-| A. Use as is | Best viable candidate, our UBI image and config. | Image repo work: 10-20 eng-days per candidate. |
+| A. Use as is | Best candidate, our UBI image and config. | Image repo work: 10-20 eng-days per candidate. |
 | B. Contribute upstream | Close the gaps in the best candidate (for example STS or bucket policies in Garage). | Depends on gap and maintainer acceptance: 20-80 eng-days, plus review latency we do not control. |
 | C. Own S3 front gateway in Rust | Our gateway does SigV4, STS, session policies, TLS/PQ profiles and audit; delegates storage to an existing engine. Fits the davit design. | 60-120 eng-days for an MVP; ongoing security maintenance. |
 | D. Own object store in Rust | Full distributed store: placement, replication or erasure coding, repair, metadata, S3 API. | Person-years (estimate 500+ eng-days to production quality) plus a permanent durability-qualification burden. |
@@ -295,7 +298,7 @@ Cheapest first. Each rung must be ruled out before the next is chosen.
 
 Option C or D is recommended only if **all** of these hold, with evidence:
 
-1. Every viable candidate fails at least one Gate requirement.
+1. Every candidate fails at least one Gate requirement.
 2. The gap cannot be closed by configuration or by an upstream contribution
    within an owner-set horizon (proposal: 6 months), shown by maintainer
    response or design conflict.
@@ -366,7 +369,7 @@ Asked one at a time after this PR. Recommendation first.
 | O1 | Approve this plan and start phase 1? | Yes. |
 | O2 | Apply the "Protect main" ruleset to this repository (owner-only setting). | Yes, same as the other repos, with `lint` required. |
 | O3 | License policy: is AGPL-3.0 (Garage, MinIO) acceptable for self-hosted use and a later managed service? | Acceptable for unmodified self-hosted use; flag for managed mode and decide at phase 5 with legal advice. |
-| O4 | Scoring weights in section 5. | Accept as proposed; revisit after phase 3. |
+| O4 | Scoring weights in section 5. | Decided 2026-12-26: weights kept; no automatic elimination, all results listed for the owner. |
 | O5 | Performance: GitHub runners only (relative numbers), or dedicated hardware later for absolute numbers? | Runners only for now; dedicated hardware only if two finalists are close. |
 | O6 | Build-our-own horizon (section 6, condition 2). | 6 months. |
 | O7 | Port the seaweedfs-ubi suites into this repository (copy with recorded source commit) rather than calling them across repositories. | Yes: keeps the suite candidate-neutral and pinned. |

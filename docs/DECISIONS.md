@@ -17,9 +17,10 @@ kept only in the local, never-committed `.private/` folder.
 | 2026-12-25 | O2: "Protect main" ruleset applied to this repository (id 30533464): no deletion or force-push, pull request required, required check `lint` on an up-to-date branch. | Owner, applied via the datopsis coordinator |
 | 2026-12-25 | O3: for the evaluation, AGPL and LGPL candidates (Garage AGPL-3.0, Ceph LGPL) are allowed when run unchanged as a separate service, never linked into our code. For the platform, AGPL projects will not be adopted unless the evaluation produces a strong case for one; that case then comes back to the owner. | Owner, coordinator thread |
 | 2026-12-26 | Image scans in this repository are evidence, not admission. Candidate and fixture images are still built and scanned with their source gates; a blocking result is recorded as a failed R-PKG-004 in the evidence record, and the conformance tests still run in the isolated, throwaway GitHub runner. The blocking shipping gates in the image repositories are unchanged. | Owner, coordinator thread (trigger: PR #13 run 51885064671, glibc and Go CVEs) |
+| 2026-12-26 | O4: no automatic elimination. Every candidate is scored on every requirement, Gate (must-have) ones included; the report lists must-have results and category scores side by side and the owner makes the final decision from the compiled results. Category weights kept as proposed (25/20/15/15/15/5/5), revisit after phase 3. | Owner, coordinator thread |
 
 ## Pending
 
 | Item | Question | Recommendation |
 | --- | --- | --- |
-| O4-O6 | Plan decisions: scoring weights, performance hardware, build horizon. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
+| O5-O6 | Plan decisions: performance hardware, build horizon. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
