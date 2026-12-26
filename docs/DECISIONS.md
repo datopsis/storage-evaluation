@@ -19,9 +19,8 @@ kept only in the local, never-committed `.private/` folder.
 | 2026-12-26 | Image scans in this repository are evidence, not admission. Candidate and fixture images are still built and scanned with their source gates; a blocking result is recorded as a failed R-PKG-004 in the evidence record, and the conformance tests still run in the isolated, throwaway GitHub runner. The blocking shipping gates in the image repositories are unchanged. | Owner, coordinator thread (trigger: PR #13 run 51885064671, glibc and Go CVEs) |
 | 2026-12-26 | O4: no automatic elimination. Every candidate is scored on every requirement, Gate (must-have) ones included; the report lists must-have results and category scores side by side and the owner makes the final decision from the compiled results. Category weights kept as proposed (25/20/15/15/15/5/5), revisit after phase 3. | Owner, coordinator thread |
 | 2026-12-26 | O5: plan performance benchmarks on dedicated AWS EC2 hardware now (GitHub runners keep giving relative numbers). This repository writes the benchmark plan, a cost estimate the owner reviews, a rule that a cell is never re-run when none of its inputs changed (repeats needed for statistically sound results are kept), the infrastructure requirements, and the Ansible design for host preparation and benchmark runs. Provisioning and every AWS action belong to the datopsis/aws-infrastructure agent, which gets the requirements from this coordinator and asks the owner before any resource is created. No AWS access from this repository. | Owner, coordinator thread |
+| 2026-12-26 | O6: no fixed build-our-own horizon; this is an evaluation and the owner decides case by case from the compiled report. For every gap the report records the candidate's documented roadmap (link, date, stated target release or "no roadmap found") and takes it into account. | Owner, coordinator thread |
 
 ## Pending
 
-| Item | Question | Recommendation |
-| --- | --- | --- |
-| O6 | Plan decision: build-our-own horizon. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
+None. All plan decisions (O1-O7) are answered.

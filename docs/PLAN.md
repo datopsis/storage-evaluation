@@ -299,9 +299,11 @@ Cheapest first. Each rung must be ruled out before the next is chosen.
 Option C or D is recommended only if **all** of these hold, with evidence:
 
 1. Every candidate fails at least one Gate requirement.
-2. The gap cannot be closed by configuration or by an upstream contribution
-   within an owner-set horizon (proposal: 6 months), shown by maintainer
-   response or design conflict.
+2. The gap cannot be closed by configuration or by an upstream contribution,
+   shown by maintainer response, design conflict or the project's documented
+   roadmap. There is no fixed waiting horizon (owner, O6, 2026-12-26): the
+   report records each gap's roadmap status (link, date, target release, or
+   "no roadmap found") and the owner decides case by case.
 3. For D only: the gap is structural (storage engine, durability or HA), not
    something a front gateway (C) can close.
 4. The cost estimate fits the owner's budget and the platform can carry the
@@ -371,5 +373,5 @@ Asked one at a time after this PR. Recommendation first.
 | O3 | License policy: is AGPL-3.0 (Garage, MinIO) acceptable for self-hosted use and a later managed service? | Acceptable for unmodified self-hosted use; flag for managed mode and decide at phase 5 with legal advice. |
 | O4 | Scoring weights in section 5. | Decided 2026-12-26: weights kept; no automatic elimination, all results listed for the owner. |
 | O5 | Performance: GitHub runners only (relative numbers), or dedicated hardware later for absolute numbers? | Decided 2026-12-26: plan EC2 benchmarks now; provisioning via the datopsis/aws-infrastructure agent with owner approval. |
-| O6 | Build-our-own horizon (section 6, condition 2). | 6 months. |
+| O6 | Build-our-own horizon (section 6, condition 2). | Decided 2026-12-26: no fixed horizon; documented roadmaps are recorded and considered. |
 | O7 | Port the seaweedfs-ubi suites into this repository (copy with recorded source commit) rather than calling them across repositories. | Yes: keeps the suite candidate-neutral and pinned. |
