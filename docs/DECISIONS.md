@@ -13,10 +13,11 @@ kept only in the local, never-committed `.private/` folder.
 | 2026-12-24 | Start a continuing research track (desk only, one PR per topic): further categories and projects; published papers on data layouts, versioning, data handling and migration with trade-offs; host file-system needs and what can be tested on AWS EC2 (plan only; no AWS account use from this repository); quantum-related security for storage (transport, at rest, keys, signatures); distributed designs; how AWS S3 works from public sources; how to architect and calculate durability and backup/DR needs. | Owner, coordinator thread |
 | 2026-12-24 | Product direction inherited from the platform: self-hosted first, designed so it can later run as a managed service. | Owner, datopsis architecture discussion, item 1 |
 | 2026-12-25 | Shortlist confirmed. Engines for phases 2-4: SeaweedFS (baseline), RustFS, Garage (kept as "needs a gap fill": no STS, versioning or object lock), Ceph RGW. Versity Gateway is evaluated only as a front gateway (option C) over a chosen backend, not as a fifth engine. No reserves (Silo, MaxIOFS, VaultS3, S3Proxy) in runtime work. MinIO community and AIStor stay dropped; MinIO remains a feature reference only. | Owner, coordinator thread; evidence docs/SCREENING.md, docs/RESERVES.md |
+| 2026-12-25 | O7: copy the seaweedfs-ubi STS, signature-coverage, S3 and Iceberg suites into this repository as a candidate-neutral conformance suite, recording each file's source commit; start phase 2 (port + SeaweedFS baseline in GitHub Actions, both architectures). The ported suites may bring exactly the dependencies they already use at the pinned source commit, pinned the same way; any other new dependency still needs owner approval. | Owner, coordinator thread |
 
 ## Pending
 
 | Item | Question | Recommendation |
 | --- | --- | --- |
 | P1 | Apply the "Protect main" ruleset used by the other datopsis repositories (PR required, required checks green and up to date, no force-push or deletion). | Apply it; owner-only. |
-| O3-O7 | Plan decisions: license policy, scoring weights, performance hardware, build horizon, suite porting. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
+| O3-O6 | Plan decisions: license policy, scoring weights, performance hardware, build horizon. | See [PLAN.md section 10](PLAN.md#10-owner-decisions-needed). |
