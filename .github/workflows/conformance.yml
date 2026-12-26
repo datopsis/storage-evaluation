@@ -1,0 +1,354 @@
+# Source: datopsis/seaweedfs-ubi
+# Path: .github/workflows/ci.yml
+# Commit: f14386e430e14f79cc5e89869d8d36b1ed82f31e
+# Changes: Extract native build/admission; pin source checkout; run shared port and retain sanitized evidence.
+name: Conformance
+on:
+  pull_request:
+    paths:
+      - 'conformance/**'
+      - '.github/workflows/conformance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    name: SeaweedFS baseline (${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+            machine: x86_64
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: source
+    env:
+      CONTAINER_RUNTIME: podman
+      IMAGE: localhost/seaweedfs-ubi:conformance-${{ matrix.architecture }}
+      ARCHITECTURE: ${{ matrix.architecture }}
+    steps:
+      - name: Check out evaluation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out pinned image source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: datopsis/seaweedfs-ubi
+          ref: f14386e430e14f79cc5e89869d8d36b1ed82f31e
+          path: source
+          persist-credentials: false
+      - name: Confirm native host and source pin
+        env:
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_MACHINE"
+          test "$(git rev-parse HEAD)" = f14386e430e14f79cc5e89869d8d36b1ed82f31e
+          for tool in podman openssl curl python3; do command -v "$tool"; done
+      - name: Verify acquisition retry and integrity contract with mocks
+        run: python3 -m unittest discover -s tests -p test_download.py -v
+
+      - name: Validate reviewed artifact lock
+        run: python3 .github/scripts/check_artifact_lock.py artifacts/seaweedfs.lock.json
+
+      - name: Acquire verified architecture binary
+        run: bash scripts/fetch-artifacts.sh ${{ matrix.architecture }}
+
+      - name: Set up pinned Go for binary vulnerability analysis
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.1"
+          check-latest: false
+          cache: false
+
+      - name: Record shipped binary Go build information
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: go version -m ".artifact-bundle/${ARCHITECTURE}/weed"
+
+      - name: Install pinned govulncheck
+        env:
+          GOBIN: ${{ runner.temp }}/govulncheck-bin
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOTOOLCHAIN: local
+        run: |
+          mkdir -p "${GOBIN}"
+          go version
+          go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          "${GOBIN}/govulncheck" -version
+
+      - name: Inventory locked binary Go vulnerabilities
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+          GOBIN: ${{ runner.temp }}/govulncheck-bin
+        run: |
+          binary=".artifact-bundle/${ARCHITECTURE}/weed"
+          report="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.govulncheck.json"
+          python3 scripts/lib/verify.py artifacts/seaweedfs.lock.json "${ARCHITECTURE}" "${binary}"
+          "${GOBIN}/govulncheck" -mode binary -json "${binary}" > "${report}"
+          python3 tests/lib/govulnchecks.py "${report}" v1.8.0
+
+      - name: Retain locked binary Go vulnerability inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-binary-${{ matrix.architecture }}-govulncheck
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.govulncheck.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prove binary admission refuses bad inputs
+        run: bash tests/acquisition.sh
+
+      - name: Prove assembly refuses altered or missing inputs
+        run: bash tests/assembly.sh
+
+      - name: Pull digest-pinned base images
+        run: bash scripts/fetch-base-images.sh
+
+      - name: Read repository configuration from the pinned native UBI base
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          base="$(sed -n 's/^ARG UBI_MICRO=//p' Containerfile)"
+          test "$(podman image inspect --format '{{.Architecture}}' "${base}")" = "${ARCHITECTURE}"
+          container="$(podman create "${base}" /bin/true)"
+          trap 'podman rm "${container}"' EXIT
+          mkdir -p "${RUNNER_TEMP}/ubi-repos"
+          podman cp "${container}:/etc/yum.repos.d/." "${RUNNER_TEMP}/ubi-repos/"
+          printf '%s\n' "${base}" > "${RUNNER_TEMP}/ubi-base.txt"
+
+      - name: Assemble with offline build network and no pulling
+        run: bash scripts/build-image.sh ${{ matrix.architecture }}
+
+      - name: Confirm native image architecture
+        env:
+          EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: >-
+          test "$(podman image inspect --format '{{.Architecture}}' "${IMAGE}")"
+          = "${EXPECTED_ARCHITECTURE}"
+
+      - name: Verify built image source revision and artifact-lock provenance
+        env:
+          SOURCE_COMMIT: f14386e430e14f79cc5e89869d8d36b1ed82f31e
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          inspection="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.inspect.json"
+          podman image inspect "${IMAGE}" > "${inspection}"
+          python3 tests/lib/provenancechecks.py "${inspection}" \
+            "${SOURCE_COMMIT}" artifacts/seaweedfs.lock.json
+
+      - name: Retain built image provenance inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-provenance
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.inspect.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Inspect native image filesystem for package managers and unsafe modes
+        run: bash tests/image-filesystem.sh
+
+      - name: Download pinned Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          syft-version: v1.51.1
+
+      - name: Generate and validate native image SPDX SBOM
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+          SYFT_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          archive="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.tar"
+          sbom="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.spdx.json"
+          podman save --format oci-archive --output "${archive}" "${IMAGE}"
+          "${SYFT_CMD}" "oci-archive:${archive}" -o "spdx-json=${sbom}"
+          python3 tests/lib/spdxchecks.py "${sbom}"
+
+          # Inventory the exact native base bytes already pulled for assembly.
+          # Reuse the pinned Syft tool and retain these alongside the final SBOM.
+          for base in UBI_MINIMAL UBI_MICRO; do
+            reference="$(sed -n "s/^ARG ${base}=//p" Containerfile)"
+            base_archive="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.${base}.tar"
+            base_sbom="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.${base}.spdx.json"
+            podman save --format oci-archive --output "${base_archive}" "${reference}"
+            "${SYFT_CMD}" "oci-archive:${base_archive}" -o "spdx-json=${base_sbom}"
+            python3 - "${base}" "${base_sbom}" <<'PYTHON'
+          import json, sys
+          document = json.load(open(sys.argv[2], encoding="utf-8"))
+          packages = [p for p in document["packages"] if p["name"] == "libgcc"]
+          assert len(packages) == 1, "expected one libgcc package in base SBOM"
+          print(sys.argv[1], "libgcc", packages[0]["versionInfo"])
+          PYTHON
+            rm -- "${base_archive}"
+          done
+
+      - name: Retain native image SPDX SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-spdx
+          path: |
+            ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.spdx.json
+            ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.UBI_*.spdx.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Download pinned Grype
+        id: grype
+        uses: anchore/scan-action/download-grype@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        with:
+          grype-version: v0.118.0
+
+      - name: Inventory native image vulnerabilities with Grype
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+          GRYPE_CMD: ${{ steps.grype.outputs.cmd }}
+          GRYPE_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          archive="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.tar"
+          report="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.json"
+          "${GRYPE_CMD}" "oci-archive:${archive}" --output json --file "${report}"
+          python3 -c 'import json,sys; report=json.load(open(sys.argv[1], encoding="utf-8")); assert isinstance(report.get("matches"), list) and report.get("descriptor", {}).get("name") == "grype"' "${report}"
+
+      - name: Retain native image Grype vulnerability inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-grype
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.grype.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Generate native image Grype code-scanning results
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+          GRYPE_CMD: ${{ steps.grype.outputs.cmd }}
+          GRYPE_CHECK_FOR_APP_UPDATE: "false"
+        run: |
+          archive="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.tar"
+          report="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.sarif"
+          "${GRYPE_CMD}" "oci-archive:${archive}" --output sarif --file "${report}"
+          python3 -c 'import json,sys; report=json.load(open(sys.argv[1], encoding="utf-8")); assert report.get("version") == "2.1.0" and isinstance(report.get("runs"), list) and report["runs"]' "${report}"
+
+      - name: Retain native image Grype code-scanning results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-grype-sarif
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.grype.sarif
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Export native image for Trivy
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: >-
+          podman save --format docker-archive
+          --output "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.docker.tar"
+          "${IMAGE}"
+
+      - name: Inventory native image vulnerabilities with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.docker.tar
+          version: v0.74.0
+          scanners: vuln
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: false
+          list-all-pkgs: true
+          format: json
+          output: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.trivy.json
+          exit-code: "0"
+          cache: "false"
+          cache-dir: ${{ runner.temp }}/trivy-cache
+
+      - name: Validate native image Trivy inventory
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: >-
+          python3 tests/lib/trivychecks.py
+          "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json"
+
+      - name: Retain native image Trivy vulnerability inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-trivy
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.trivy.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Convert native image Trivy inventory to code-scanning results
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          inventory="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json"
+          report="${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.sarif"
+          trivy convert --format sarif --output "${report}" "${inventory}"
+          python3 -c 'import json,sys; report=json.load(open(sys.argv[1], encoding="utf-8")); assert report.get("version") == "2.1.0" and isinstance(report.get("runs"), list) and report["runs"] and all(run.get("tool", {}).get("driver", {}).get("name") == "Trivy" and isinstance(run.get("results"), list) for run in report["runs"])' "${report}"
+
+      - name: Retain native image Trivy code-scanning results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-image-${{ matrix.architecture }}-trivy-sarif
+          path: ${{ runner.temp }}/seaweedfs-ci-${{ matrix.architecture }}.trivy.sarif
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install system repository-query tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-dnf python3-rpm
+
+      - name: Gate fixes installable from UBI repositories
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          python3 tests/lib/vulnerability_gate.py \
+            "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.grype.json" \
+            "${RUNNER_TEMP}/seaweedfs-ci-${ARCHITECTURE}.trivy.json" \
+            --arch "${ARCHITECTURE}" --repo-dir "${RUNNER_TEMP}/ubi-repos" \
+            --output "${RUNNER_TEMP}/vulnerabilities.json"
+
+      - name: Retain admission decisions and base repository configuration
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: development-admission-${{ matrix.architecture }}
+          path: |
+            ${{ runner.temp }}/vulnerabilities.json
+            ${{ runner.temp }}/ubi-repos/
+            ${{ runner.temp }}/ubi-base.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Image admission completed
+        id: admission
+        run: echo 'admitted=true' >> "$GITHUB_OUTPUT"
+      - name: Run shared assertions and write evidence
+        if: ${{ always() }}
+        working-directory: .
+        env:
+          BUILD_OUTCOME: ${{ steps.admission.outcome }}
+          EVIDENCE_DIR: ${{ runner.temp }}/conformance-evidence
+          SOURCE_ROOT: ${{ github.workspace }}/source
+        run: python3 conformance/run.py
+      - name: Retain sanitized conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/conformance-evidence/
+          if-no-files-found: error
+          retention-days: 14

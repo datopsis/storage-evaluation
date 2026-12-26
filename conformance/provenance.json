@@ -1,0 +1,100 @@
+[
+  {
+    "file": "conformance/lib/s3client.py",
+    "source": "tests/lib/s3client.py",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "9a5b972f8037c69470d7c1a6376a046fcc3def32a7528ceca537c2f8b1299783",
+    "changes": "Provenance header only; assertions unchanged."
+  },
+  {
+    "file": "conformance/lib/stschecks.py",
+    "source": "tests/lib/stschecks.py",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "dbdd4b705c50fabbe7a03717764b829b59e5f9d305c17c90ae34baf233c661b5",
+    "changes": "Provenance header only; assertions unchanged."
+  },
+  {
+    "file": "conformance/lib/sigcoverage.py",
+    "source": "tests/lib/sigcoverage.py",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "ce8aac6ff47601ae83f407dc51546977791913efd36d4a737821b16280fdd3eb",
+    "changes": "Provenance header only; assertions unchanged."
+  },
+  {
+    "file": "conformance/lib/iceberg_roundtrip.py",
+    "source": "tests/lib/iceberg_roundtrip.py",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "63ace36ea9d4e0ccb2ef51dee3ddf9101802a216e6501eca8920f4bf3b3f47ce",
+    "changes": "Provenance header only; assertions unchanged."
+  },
+  {
+    "file": "conformance/lib/listening_ports.py",
+    "source": "tests/lib/listening_ports.py",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "2283b145f1b54fc0c5cd3fc9b30b0301499cc3cd248629413dc03ed91a13050d",
+    "changes": "Provenance header only; assertions unchanged."
+  },
+  {
+    "file": "conformance/s3.sh",
+    "source": "tests/s3.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "13330a9204f217900a94644031c580de9a53b054141ba83388a94b7fca48d13e",
+    "changes": "Normalize endpoint/credential contract; Extract shared client and secret-log assertions; adapter supplies setup, logs and teardown."
+  },
+  {
+    "file": "conformance/adapters/seaweedfs/s3.sh",
+    "source": "tests/s3.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "13330a9204f217900a94644031c580de9a53b054141ba83388a94b7fca48d13e",
+    "changes": "Normalize endpoint/credential contract; Extract deployment, generated identities, readiness and teardown; assertions moved to shared wrapper."
+  },
+  {
+    "file": "conformance/signature-coverage.sh",
+    "source": "tests/signature-coverage.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "e2cc9f1b0f5df29fdd2e5328fab505e864b6f7728b7b1ff481c12efb99a1ca63",
+    "changes": "Normalize endpoint/credential contract; Extract shared client and secret-log assertions; adapter supplies setup, logs and teardown."
+  },
+  {
+    "file": "conformance/adapters/seaweedfs/signature-coverage.sh",
+    "source": "tests/signature-coverage.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "e2cc9f1b0f5df29fdd2e5328fab505e864b6f7728b7b1ff481c12efb99a1ca63",
+    "changes": "Normalize endpoint/credential contract; Extract deployment, generated identities, readiness and teardown; assertions moved to shared wrapper."
+  },
+  {
+    "file": "conformance/sts.sh",
+    "source": "tests/sts.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "509ae089d85ed3c5873422e0db9900d304a6ae6d87b343df14ec0f4a2c1d9d95",
+    "changes": "Normalize endpoint/credential contract; Extract shared assertions and lifecycle sequence; replace process/port observations by mandatory adapter inspection hooks with unchanged expectations."
+  },
+  {
+    "file": "conformance/adapters/seaweedfs/sts.sh",
+    "source": "tests/sts.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "509ae089d85ed3c5873422e0db9900d304a6ae6d87b343df14ec0f4a2c1d9d95",
+    "changes": "Normalize endpoint/credential contract; Extract fixtures and lifecycle; expose mandatory process/port inspection hooks without changing expected flags or ports."
+  },
+  {
+    "file": "conformance/iceberg.sh",
+    "source": "tests/iceberg.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "40a56518e98027f429ed0ca9b579420878ed1619331e7266023ec2e3d858bbf2",
+    "changes": "Normalize endpoint/credential contract; Extract storage configuration/start into adapter; retain catalog, engine, assertions and exact dependency pins; use upstream bounded OCI pulls."
+  },
+  {
+    "file": "conformance/adapters/seaweedfs/iceberg.sh",
+    "source": "tests/iceberg.sh",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "40a56518e98027f429ed0ca9b579420878ed1619331e7266023ec2e3d858bbf2",
+    "changes": "Normalize endpoint/credential contract; Extract storage fixture configuration and startup only."
+  },
+  {
+    "file": ".github/workflows/conformance.yml",
+    "source": ".github/workflows/ci.yml",
+    "commit": "f14386e430e14f79cc5e89869d8d36b1ed82f31e",
+    "sha256": "e3b722fe2b4ac17bcdd6ca267815439fac73041292bacf10ff010a9e1338a602",
+    "changes": "Extract native build/admission; pin source checkout; run shared port and retain sanitized evidence."
+  }
+]
