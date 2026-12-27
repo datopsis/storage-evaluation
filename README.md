@@ -7,6 +7,7 @@ evaluation runs. This repository compares it with the alternatives (RustFS,
 Garage and others) against the requirements the platform already relies on,
 and decides whether the gaps justify building our own.
 
+- [Plan](docs/PLAN.md): candidates, requirements, method, phases.
 - [Decisions](docs/DECISIONS.md): dated owner decisions.
 
 Status: planning. No evaluation has run yet.
