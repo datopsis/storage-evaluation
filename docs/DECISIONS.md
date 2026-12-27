@@ -20,7 +20,13 @@ kept only in the local, never-committed `.private/` folder.
 | 2026-12-26 | O4: no automatic elimination. Every candidate is scored on every requirement, Gate (must-have) ones included; the report lists must-have results and category scores side by side and the owner makes the final decision from the compiled results. Category weights kept as proposed (25/20/15/15/15/5/5), revisit after phase 3. | Owner, coordinator thread |
 | 2026-12-26 | O5: plan performance benchmarks on dedicated AWS EC2 hardware now (GitHub runners keep giving relative numbers). This repository writes the benchmark plan, a cost estimate the owner reviews, a rule that a cell is never re-run when none of its inputs changed (repeats needed for statistically sound results are kept), the infrastructure requirements, and the Ansible design for host preparation and benchmark runs. Provisioning and every AWS action belong to the datopsis/aws-infrastructure agent, which gets the requirements from this coordinator and asks the owner before any resource is created. No AWS access from this repository. | Owner, coordinator thread |
 | 2026-12-26 | O6: no fixed build-our-own horizon; this is an evaluation and the owner decides case by case from the compiled report. For every gap the report records the candidate's documented roadmap (link, date, stated target release or "no roadmap found") and takes it into account. | Owner, coordinator thread |
+| 2026-12-26 | EC2 benchmark scope (PR #14) is not chosen yet: first the datopsis/aws-infrastructure agent checks whether the AWS infrastructure and management can support the plan (readiness check only, nothing created). Scope, repeats, result age, retention, tenancy and tool approvals are asked one at a time after that report. | Owner, coordinator thread |
 
 ## Pending
 
-None. All plan decisions (O1-O7) are answered.
+All plan decisions (O1-O7) are answered.
+
+| Item | Question | Recommendation |
+| --- | --- | --- |
+| PERF-1 | EC2 benchmark scope: 40 speed jobs first or all 92 (PR #14). | 40 first, $100 cap; asked after the AWS readiness report. |
+| PERF-2 to PERF-6 | Repeats per job, result age, raw-data retention, shared or dedicated hosts, load tool (warp) and ansible-core approval. | 5; no expiry, re-run only on change; 7 days; shared; approve both. |
