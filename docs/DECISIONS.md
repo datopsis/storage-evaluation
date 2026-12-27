@@ -22,6 +22,7 @@ kept only in the local, never-committed `.private/` folder.
 | 2026-12-26 | O6: no fixed build-our-own horizon; this is an evaluation and the owner decides case by case from the compiled report. For every gap the report records the candidate's documented roadmap (link, date, stated target release or "no roadmap found") and takes it into account. | Owner, coordinator thread |
 | 2026-12-26 | EC2 benchmark scope (PR #14) is not chosen yet: first the datopsis/aws-infrastructure agent checks whether the AWS infrastructure and management can support the plan (readiness check only, nothing created). Scope, repeats, result age, retention, tenancy and tool approvals are asked one at a time after that report. | Owner, coordinator thread |
 | 2026-12-26 | Pause: phase 3 (RustFS, Garage, Ceph adapters) and all further evaluation work wait until the AWS resources for the benchmarks are planned and configured by the datopsis/aws-infrastructure agent. | Owner, coordinator thread |
+| 2026-12-26 | Platform principle "libraries, not other people's servers" and contract rule apply here: any candidate must serve the Storage keys (S3 STS AssumeRole plus session policy) and Data (S3) contracts owned by `datopsis/datopsis-platform`; SeaweedFS stays the storage; contract changes start as datopsis-platform PRs. Catalog references read "Lakekeeper today, datopsis-catalog later"; the name "davit" is dropped (datopsis-authz). | Owner, via the datopsis coordinator |
 
 ## Pending
 

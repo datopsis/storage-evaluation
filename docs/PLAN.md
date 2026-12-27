@@ -25,8 +25,16 @@ SeaweedFS stays the platform's object store while this runs (owner decision,
 ## 1. Scope and outputs
 
 In scope: S3-compatible object stores that could replace SeaweedFS under
-Lakekeeper (credential vending), PyIceberg, Trino and Sail, self-hosted first
-and later run as a managed service.
+the platform's Iceberg REST catalog (Lakekeeper today, datopsis-catalog
+later; credential vending), PyIceberg, Trino, Sail and later datopsis-engine,
+self-hosted first and later run as a managed service.
+
+Platform contracts (owner, 2026-12-26): every candidate must serve the
+platform's **Storage keys** contract (S3 STS AssumeRole plus session policy)
+and **Data** contract (S3), as specified in `datopsis/datopsis-platform`.
+The store is used only over these standard protocols; none of our code is
+compiled into it ("libraries, not other people's servers"). Contract changes
+start in `datopsis/datopsis-platform`, never here.
 
 Out of scope: changing the platform's object store. A switch, if this
 evaluation recommends one, is a separate owner decision with its own migration
@@ -120,7 +128,8 @@ operation list from the lakehouse-integration run logs.
   in a DeleteObjects body.
 - Revocation story: emergency key rotation at minimum (platform accepts this
   for now); granular revocation is a plus.
-- Works with Lakekeeper's STS client and the davit catalog gateway.
+- Works with the catalog's STS client (Lakekeeper today, datopsis-catalog
+  later) and the datopsis-authz catalog gateway, per the Storage keys contract.
 
 ### 3.3 Request integrity (Gate)
 
@@ -279,7 +288,7 @@ missing, with the evidence ID. Every gap gets one of:
 - configurable (fix in our image or config);
 - closable upstream (issue or contribution, with estimated effort and the
   maintainers' stance);
-- closable by a component in front of the store (for example the davit
+- closable by a component in front of the store (for example the datopsis-authz
   catalog gateway or an S3 gateway that does STS and policy checks);
 - structural (needs a different storage engine).
 
@@ -291,7 +300,7 @@ Cheapest first. Each rung must be ruled out before the next is chosen.
 | --- | --- | --- |
 | A. Use as is | Best candidate, our UBI image and config. | Image repo work: 10-20 eng-days per candidate. |
 | B. Contribute upstream | Close the gaps in the best candidate (for example STS or bucket policies in Garage). | Depends on gap and maintainer acceptance: 20-80 eng-days, plus review latency we do not control. |
-| C. Own S3 front gateway in Rust | Our gateway does SigV4, STS, session policies, TLS/PQ profiles and audit; delegates storage to an existing engine. Fits the davit design. | 60-120 eng-days for an MVP; ongoing security maintenance. |
+| C. Own S3 front gateway in Rust | Our gateway does SigV4, STS, session policies, TLS/PQ profiles and audit; delegates storage to an existing engine. A separate server we own; it must implement the platform's Storage keys and Data contracts. | 60-120 eng-days for an MVP; ongoing security maintenance. |
 | D. Own object store in Rust | Full distributed store: placement, replication or erasure coding, repair, metadata, S3 API. | Person-years (estimate 500+ eng-days to production quality) plus a permanent durability-qualification burden. |
 
 ### What would justify building
